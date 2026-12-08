@@ -120,3 +120,7 @@ Solange es möglich ist, wird auf Flyway-Migrationen verzichtet. Stattdessen üb
 ## Versionierung und Deployment
 
 Jeder Service wird eigenständig versioniert nach [Semantic Versioning](./semver). Ein Git-Tag mit `v`-Präfix löst die CI/CD-Pipeline aus, die ein Docker-Image baut und in die GitHub Container Registry veröffentlicht. Wie das Image dann auf dem Server landet, beschreibt die [Deployment-Seite](./deployment).
+
+## Zugriff für KI-Assistenten
+
+Neben der REST-API kann ein Service seine Funktionen auch als MCP-Server anbieten, damit Claude und andere KI-Assistenten sie nutzen können. Wie das mit einer Extension und der Annotation `@Tool` geht, beschreibt die Seite [MCP-Server mit Quarkus](./mcp).

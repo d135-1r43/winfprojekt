@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Context Protocol · WInf-Projekt</title>
+<link rel="icon" href="../static/img/code-parakeet.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+ * Farben aus src/css/custom.css (Illustrationsserie development-software-*)
+ */
+:root {
+  --indigo: #201040;
+  --indigo-deep: #150b2e;
+  --plum: #503060;
+  --purple: #704080;
+  --lavender: #b0a0d0;
+  --violet: #9080b0;
+  --olive: #80a040;
+  --olive-dark: #5f7d2a;
+  --pink: #ffd0e0;
+  --peach: #ffc0a0;
+  --peach-dark: #c0663a;
+  --rose: #b03a6a;
+
+  --paper: #fbf8fd;
+  --paper-2: #f3edf8;
+  --line: #e4daee;
+  --ink: #201040;
+  --ink-soft: #503060;
+  --ink-mute: #7a6a96;
+
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--indigo-deep);
+  color: var(--ink);
+  font-family: var(--body);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Bühne: 1600×900, skaliert auf das Fenster ---------- */
+#viewport { position: fixed; inset: 0; display: grid; place-items: center; }
+#stage {
+  position: relative;
+  width: 1600px; height: 900px;
+  transform-origin: center center;
+  background: var(--paper);
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+}
+
+.slide {
+  position: absolute; inset: 0;
+  padding: 84px 100px 96px;
+  opacity: 0; visibility: hidden;
+  transform: translateY(14px);
+  transition: opacity .45s var(--ease), transform .55s var(--ease), visibility 0s .45s;
+}
+.slide.active {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .45s var(--ease), transform .55s var(--ease), visibility 0s;
+}
+.slide.with-plan .body { width: 730px; }
+.slide.with-wide .body { width: 470px; }
+
+/* ---------- Typografie ---------- */
+.eyebrow {
+  font-family: var(--mono); font-size: 17px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--purple);
+  display: flex; align-items: center; gap: 12px; margin-bottom: 22px;
+}
+.eyebrow .hex { width: 14px; height: 16px; background: var(--olive); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -.025em; line-height: 1.02; }
+h2 { font-size: 62px; margin-bottom: 30px; font-variation-settings: "opsz" 96; }
+h3 { font-size: 26px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 10px; }
+p, li { font-size: 25px; line-height: 1.45; color: var(--ink-soft); }
+p + p { margin-top: 16px; }
+strong { color: var(--ink); font-weight: 700; }
+em.mark { font-style: normal; background: linear-gradient(transparent 58%, var(--pink) 58%); color: var(--ink); padding: 0 2px; }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+p code, li code, td code { background: var(--paper-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--plum); }
+.lead { font-size: 29px; line-height: 1.4; color: var(--ink-soft); max-width: 900px; }
+
+ul.points { list-style: none; display: grid; gap: 14px; }
+ul.points li { padding-left: 34px; position: relative; }
+ul.points li::before {
+  content: ""; position: absolute; left: 4px; top: .5em; width: 13px; height: 15px;
+  background: var(--lavender); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+/* ---------- Fragmente ---------- */
+.f { opacity: 0; transform: translateY(10px); transition: opacity .4s var(--ease), transform .5s var(--ease); }
+.f.on { opacity: 1; transform: none; }
+
+/* ---------- Code ---------- */
+pre {
+  font-family: var(--mono); font-size: 18.5px; line-height: 1.6;
+  background: var(--indigo); color: #e9e2f5;
+  border-radius: 14px; padding: 22px 26px; overflow-x: auto;
+  box-shadow: inset 0 0 0 1px rgba(176, 160, 208, .18);
+  position: relative;
+}
+pre .file { display: block; color: var(--violet); font-size: 14px; letter-spacing: .06em; margin-bottom: 10px; text-transform: uppercase; }
+pre .k { color: var(--pink); }
+pre .s { color: #c8e090; }
+pre .a { color: var(--peach); }
+pre .c { color: var(--violet); font-style: italic; }
+pre .n { color: var(--lavender); }
+pre .hl { background: rgba(255, 192, 160, .16); border-radius: 4px; box-shadow: 0 0 0 3px rgba(255, 192, 160, .16); }
+
+/* ---------- Kapitel-Folien ---------- */
+.slide.chapter { background: var(--indigo); color: #fff; padding: 0; }
+.chapter .wrap { position: absolute; left: 120px; right: 120px; top: 50%; transform: translateY(-50%); }
+.chapter .num {
+  font-family: var(--display); font-weight: 800; font-size: 300px; line-height: .8;
+  color: transparent; -webkit-text-stroke: 2px rgba(176, 160, 208, .45);
+  position: absolute; right: 100px; bottom: 110px; letter-spacing: -.04em;
+  font-variation-settings: "opsz" 96;
+}
+.chapter .eyebrow { color: var(--lavender); }
+.chapter h2 { color: #fff; font-size: 96px; max-width: 1050px; margin-bottom: 36px; }
+.chapter p { color: var(--lavender); font-size: 30px; max-width: 900px; }
+.chapter p strong { color: var(--pink); }
+.chapter .answer { margin-top: 26px; font-size: 30px; color: #fff; display: flex; align-items: baseline; gap: 16px; }
+.chapter .answer .arrow { color: var(--peach); font-family: var(--mono); }
+
+/* ---------- Titel ---------- */
+.slide.title { background: var(--indigo); padding: 0; }
+.title .text { position: absolute; left: 110px; top: 150px; width: 820px; }
+.title h1 { font-size: 132px; color: #fff; letter-spacing: -.04em; margin-bottom: 34px; font-variation-settings: "opsz" 96; }
+.title h1 span { color: var(--pink); }
+.title .eyebrow { color: var(--lavender); }
+.title p { color: var(--lavender); font-size: 30px; max-width: 640px; }
+.title .meta { position: absolute; left: 110px; bottom: 80px; font-family: var(--mono); font-size: 16px; color: var(--violet); letter-spacing: .04em; }
+.title .meta kbd { font-family: var(--mono); border: 1px solid var(--plum); border-radius: 5px; padding: 2px 8px; color: var(--lavender); }
+.title .art {
+  position: absolute; right: 40px; top: 120px; width: 780px; height: 660px;
+  background: radial-gradient(closest-side, rgba(176, 160, 208, .22), transparent 70%);
+  display: grid; place-items: center;
+}
+.title .art img { width: 760px; filter: drop-shadow(0 20px 40px rgba(0, 0, 0, .35)); animation: float 7s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-12px) rotate(-.6deg); } }
+
+/* ---------- Karten, Tabellen ---------- */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.card {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px 26px;
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s;
+}
+.card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(80, 48, 96, .12); border-color: var(--lavender); }
+.card .tag { font-family: var(--mono); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); margin-bottom: 10px; display: block; }
+.card p { font-size: 22px; }
+.card.bad { border-color: #f1c6d6; background: #fff8fb; }
+.card.bad .tag { color: var(--rose); }
+.card.good { border-color: #cfdcb3; background: #fbfdf6; }
+.card.good .tag { color: var(--olive-dark); }
+
+table.map { width: 100%; border-collapse: collapse; font-size: 24px; }
+table.map th { font-family: var(--mono); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-mute); text-align: left; font-weight: 400; padding: 0 14px 12px; border-bottom: 2px solid var(--ink); }
+table.map td { padding: 15px 14px; border-bottom: 1px solid var(--line); color: var(--ink-soft); vertical-align: middle; }
+table.map td:first-child { color: var(--ink); width: 52%; }
+table.map tr.f td { transition: background .3s; }
+table.map tr.f.on:hover td { background: var(--paper-2); }
+.chip {
+  display: inline-flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink);
+  font-size: 22px;
+}
+.chip i { width: 14px; height: 14px; border-radius: 4px; border: 2px solid currentColor; display: inline-block; }
+.c-front { color: var(--purple); } .c-back { color: var(--olive-dark); } .c-db { color: #4a3a8a; }
+.c-proxy { color: var(--peach-dark); } .c-sec { color: var(--rose); } .c-ext { color: var(--plum); }
+.chip.c-front i { background: rgba(112, 64, 128, .12); } .chip.c-back i { background: rgba(128, 160, 64, .18); }
+.chip.c-db i { background: rgba(176, 160, 208, .3); } .chip.c-proxy i { background: rgba(255, 192, 160, .45); }
+.chip.c-sec i { background: rgba(255, 208, 224, .7); } .chip.c-ext i { background: rgba(80, 48, 96, .1); }
+.step-ref { font-family: var(--mono); font-size: 16px; color: var(--ink-mute); }
+
+.callout {
+  border-left: 5px solid var(--peach); background: #fff5ef; border-radius: 0 12px 12px 0;
+  padding: 16px 24px; margin-top: 22px;
+}
+.callout p { font-size: 22px; }
+.callout .tag { font-family: var(--mono); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--peach-dark); display: block; margin-bottom: 6px; }
+
+/* ---------- Bauplan (wachsendes Diagramm) ---------- */
+#plan {
+  position: absolute; z-index: 5;
+  left: 880px; top: 56px; width: 680px; height: 790px;
+  border-radius: 20px;
+  background:
+    linear-gradient(var(--paper-2), var(--paper-2)) padding-box;
+  border: 1px solid var(--line);
+  opacity: 0; pointer-events: none;
+  transform: translateX(30px);
+  transition: left .7s var(--ease), top .7s var(--ease), width .7s var(--ease), height .7s var(--ease), opacity .4s, transform .6s var(--ease);
+}
+#plan.show { opacity: 1; pointer-events: auto; transform: none; }
+#plan.wide { left: 600px; top: 40px; width: 960px; height: 800px; }
+#plan::before {
+  content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none;
+  background-image: radial-gradient(rgba(144, 128, 176, .35) 1px, transparent 1.2px);
+  background-size: 18px 18px; opacity: .55;
+}
+#plan .plan-label {
+  position: absolute; left: 22px; top: 16px; font-family: var(--mono); font-size: 13px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-mute);
+}
+#plan svg { position: absolute; left: 12px; top: 30px; width: calc(100% - 24px); height: calc(100% - 40px); overflow: visible; }
+
+#plan .node, #plan .edge, #plan .elabel, #plan .zone {
+  transition: opacity .55s var(--ease), transform .6s var(--ease);
+  transform-box: fill-box; transform-origin: center;
+}
+#plan .off { opacity: 0; transform: scale(.85); pointer-events: none; }
+#plan .edge.off, #plan .elabel.off { transform: none; }
+#plan .dim { opacity: .16; }
+
+.node rect { stroke-width: 2; rx: 12; }
+.node text { font-family: var(--display); font-weight: 600; font-size: 20px; fill: var(--ink); text-anchor: middle; dominant-baseline: middle; }
+.node text.sub { font-family: var(--mono); font-weight: 400; font-size: 13.5px; fill: var(--ink-mute); }
+.node { cursor: default; }
+.n-front rect { fill: #f1e9f5; stroke: var(--purple); }
+.n-back rect  { fill: #eff4e4; stroke: var(--olive-dark); }
+.n-db rect    { fill: #ece7f6; stroke: #4a3a8a; }
+.n-proxy rect { fill: #ffeadf; stroke: var(--peach-dark); }
+.n-sec rect   { fill: #ffeef4; stroke: var(--rose); }
+.n-ext rect   { fill: #ffffff; stroke: var(--plum); }
+.node.new rect { animation: glow 1.6s var(--ease) .3s 2; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 10px rgba(255, 160, 110, .95)); } }
+.node .badge { opacity: 0; }
+.node.new .badge { opacity: 1; }
+.node .badge rect { fill: var(--peach); stroke: none; rx: 9; }
+.node .badge text { font-family: var(--mono); font-size: 11px; font-weight: 600; fill: var(--indigo); }
+
+.edge { fill: none; stroke: var(--violet); stroke-width: 2.2; stroke-linejoin: round; }
+.edge.sec { stroke: var(--rose); stroke-dasharray: 6 5; }
+.edge.main { stroke: var(--purple); stroke-width: 2.8; }
+.edge.hl { stroke: var(--peach-dark); stroke-width: 3.6; stroke-dasharray: none; }
+.node.hl rect { stroke-width: 3.5; filter: drop-shadow(0 6px 14px rgba(192, 102, 58, .35)); }
+.elabel rect { fill: var(--paper-2); }
+.elabel text { font-family: var(--mono); font-size: 14px; fill: var(--ink-soft); text-anchor: middle; dominant-baseline: middle; }
+.zone rect { fill: rgba(255, 192, 160, .07); stroke: var(--peach-dark); stroke-dasharray: 8 6; stroke-width: 1.5; rx: 18; }
+.zone text { font-family: var(--mono); font-size: 13px; fill: var(--peach-dark); }
+#token { opacity: 0; fill: var(--peach-dark); filter: drop-shadow(0 0 6px rgba(255, 140, 80, .9)); }
+
+#tip {
+  position: absolute; z-index: 8; max-width: 330px; padding: 14px 16px; border-radius: 12px;
+  background: var(--indigo); color: #efe9f8; font-size: 17px; line-height: 1.4;
+  opacity: 0; transform: translateY(6px); pointer-events: none;
+  transition: opacity .2s, transform .25s var(--ease);
+}
+#tip.show { opacity: 1; transform: none; }
+#tip b { color: var(--pink); display: block; font-family: var(--display); font-size: 19px; margin-bottom: 4px; }
+
+/* ---------- Durchlauf ---------- */
+ol.run { list-style: none; counter-reset: r; display: grid; gap: 8px; }
+ol.run li {
+  counter-increment: r; font-size: 19.5px; line-height: 1.35; padding: 10px 14px 10px 52px;
+  position: relative; border-radius: 12px; color: var(--ink-mute);
+  transition: background .35s, color .35s;
+}
+ol.run li::before {
+  content: counter(r); position: absolute; left: 12px; top: 9px; width: 28px; height: 28px;
+  display: grid; place-items: center; border-radius: 50%;
+  font-family: var(--mono); font-size: 14px; border: 1.5px solid var(--lavender); color: var(--violet);
+  transition: all .35s;
+}
+ol.run li.on { color: var(--ink-soft); }
+ol.run li.cur { background: #fff; box-shadow: 0 8px 22px rgba(80, 48, 96, .1); color: var(--ink); }
+ol.run li.cur::before { background: var(--peach-dark); border-color: var(--peach-dark); color: #fff; }
+ol.run li .who { font-family: var(--mono); font-size: 13px; color: var(--purple); display: block; letter-spacing: .04em; }
+ol.run li.f { opacity: 1; transform: none; } /* Liste bleibt sichtbar, Fortschritt über .on/.cur */
+
+/* ---------- Pipeline ---------- */
+.pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 10px 0 34px; position: relative; }
+.pipe::before {
+  content: ""; position: absolute; left: 57px; right: calc(25% - 57px); top: 43px; height: 2px;
+  background: linear-gradient(90deg, var(--purple), var(--olive));
+  transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease);
+}
+.pipe:has(.st:nth-child(2).on)::before { transform: scaleX(.3334); }
+.pipe:has(.st:nth-child(3).on)::before { transform: scaleX(.6667); }
+.pipe:has(.st:nth-child(4).on)::before { transform: scaleX(1); }
+.pipe .st { position: relative; padding: 0 18px; }
+.pipe .hexbig {
+  width: 78px; height: 88px; display: grid; place-items: center; margin-bottom: 16px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--purple); color: #fff; font-family: var(--mono); font-size: 15px;
+  transition: transform .35s var(--ease), background .35s;
+}
+.pipe .st:hover .hexbig { transform: rotate(30deg) scale(1.06); background: var(--olive); }
+.pipe h3 { font-size: 24px; }
+.pipe p { font-size: 19px; }
+
+/* ---------- Abschluss ---------- */
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 40px; counter-reset: rule; }
+.rules .rule { counter-increment: rule; padding: 18px 0 18px 70px; position: relative; border-top: 1px solid var(--line); }
+.rules .rule::before {
+  content: counter(rule); position: absolute; left: 0; top: 14px;
+  font-family: var(--display); font-weight: 800; font-size: 46px; line-height: 1; color: var(--lavender);
+  transition: color .3s;
+}
+.rules .rule:hover::before { color: var(--purple); }
+.rules .rule p { font-size: 22px; }
+.rules .rule h3 { font-size: 25px; margin-bottom: 4px; }
+
+.links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 30px; max-width: 1110px; }
+.links a {
+  display: block; text-decoration: none; padding: 16px 20px; border-radius: 14px; border: 1px solid rgba(176, 160, 208, .3);
+  color: #fff; font-family: var(--display); font-size: 22px; font-weight: 600;
+  transition: background .3s, border-color .3s, transform .3s var(--ease);
+}
+.links a span { display: block; font-family: var(--mono); font-size: 13px; color: var(--lavender); font-weight: 400; margin-top: 4px; }
+.links a:hover, .links a:focus-visible { background: rgba(176, 160, 208, .14); border-color: var(--pink); transform: translateY(-3px); outline: none; }
+
+/* ---------- Chrome ---------- */
+#bar { position: absolute; left: 100px; right: 100px; bottom: 34px; z-index: 6; display: flex; gap: 6px; align-items: center; }
+#bar .seg { flex: 1; height: 4px; border-radius: 2px; background: rgba(144, 128, 176, .25); position: relative; overflow: hidden; cursor: pointer; }
+#bar .seg i { position: absolute; inset: 0; background: var(--purple); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
+#bar .seg:hover { background: rgba(144, 128, 176, .45); }
+#bar .seg .lbl {
+  position: absolute; bottom: 12px; left: 0; font-family: var(--mono); font-size: 12px; color: var(--ink-mute);
+  white-space: nowrap; opacity: 0; transition: opacity .2s;
+}
+#bar .seg:hover .lbl, #bar .seg.cur .lbl { opacity: 1; }
+#bar .seg { overflow: visible; }
+#bar .count { font-family: var(--mono); font-size: 13px; color: var(--ink-mute); margin-left: 18px; min-width: 60px; text-align: right; }
+#stage.dark #bar .seg { background: rgba(176, 160, 208, .2); }
+#stage.dark #bar .seg i { background: var(--pink); }
+#stage.dark #bar .seg .lbl, #stage.dark #bar .count { color: var(--violet); }
+
+button.nav {
+  position: absolute; top: 0; bottom: 0; width: 8%; z-index: 4; border: 0; background: transparent; cursor: pointer;
+}
+button.nav.prev { left: 0; cursor: w-resize; } button.nav.next { right: 0; cursor: e-resize; }
+button.nav:focus-visible { outline: 3px solid var(--peach); outline-offset: -6px; }
+a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage">
+
+  <!-- 1 · Titel -->
+  <section class="slide title dark" data-part="0">
+    <div class="text">
+      <div class="eyebrow"><span class="hex"></span>WInf-Projekt · Technik</div>
+      <h1 style="font-size:112px">Model Context Protocol<span>.</span></h1>
+      <p>Wie ein KI-Assistent mit unseren Services spricht, und wie ihr dafür einen MCP-Server mit Quarkus baut.</p>
+    </div>
+    <div class="art"><img src="../static/img/development-software-05-improvement-idea.png" alt=""></div>
+    <div class="meta">Weiter mit <kbd>→</kbd> oder <kbd>Leertaste</kbd> · Übersicht der Kapitel unten in der Leiste</div>
+  </section>
+
+  <!-- 2 · Beispiel -->
+  <section class="slide" data-part="0">
+    <div class="eyebrow"><span class="hex"></span>Das Beispiel für heute</div>
+    <h2>„Wie viel Urlaub habe ich noch?“</h2>
+    <div style="display:grid;grid-template-columns:1fr 520px;gap:50px;align-items:center;min-height:560px">
+      <div>
+        <p class="lead">Eine Mitarbeiterin stellt die Frage nicht im Formular, sondern im Chat mit Claude. Danach möchte sie gleich noch Urlaub vom 3. bis 14. August beantragen.</p>
+        <p class="lead f" style="margin-top:28px">Das Modell ist klug, aber es kennt weder sie noch unseren Urlaubs-Service. Damit es antworten kann, braucht es eine <em class="mark">Tür zu unseren Daten</em>. Diese Tür heißt MCP.</p>
+      </div>
+      <img src="../static/img/development-software-09-teamwork-videoconferencing.png" alt="" style="width:520px">
+    </div>
+  </section>
+
+  <!-- 3 · Fragen → Antworten -->
+  <section class="slide" data-part="0">
+    <div class="eyebrow"><span class="hex"></span>Was uns heute beschäftigt</div>
+    <h2>Fünf Fragen, fünf Schritte.</h2>
+    <table class="map">
+      <thead><tr><th>Frage</th><th>Antwort</th><th>Schritt</th></tr></thead>
+      <tbody>
+        <tr class="f"><td>Warum weiß das Modell nichts über unsere Daten?</td><td><span class="chip c-front"><i></i>Kontext fehlt</span></td><td class="step-ref">1</td></tr>
+        <tr class="f"><td>Wie kommt ein Modell an Daten und Funktionen?</td><td><span class="chip c-back"><i></i>MCP-Server</span></td><td class="step-ref">2</td></tr>
+        <tr class="f"><td>Wie kommt der Server in Claude?</td><td><span class="chip c-ext"><i></i>Host-Konfiguration</span></td><td class="step-ref">3</td></tr>
+        <tr class="f"><td>Wofür lohnt sich das im Projekt?</td><td><span class="chip c-proxy"><i></i>Use Cases</span></td><td class="step-ref">4</td></tr>
+        <tr class="f"><td>Wie baue ich einen MCP-Server?</td><td><span class="chip c-back"><i></i>Quarkus</span> <span class="chip c-sec"><i></i>Keycloak</span></td><td class="step-ref">5</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4 · Kapitel 1 -->
+  <section class="slide chapter dark" data-part="1">
+    <div class="wrap">
+      <div class="eyebrow"><span class="hex"></span>Schritt 1 · Das Problem</div>
+      <h2>Warum kennt Claude Antrag 42 nicht?</h2>
+      <p class="answer f"><span class="arrow">→</span>Ein Sprachmodell weiß nur, was im Training und im Chat stand.</p>
+    </div>
+    <div class="num">1</div>
+  </section>
+
+  <!-- 5 · Modell allein -->
+  <section class="slide" data-part="1">
+    <div class="eyebrow"><span class="hex"></span>Schritt 1 · Ein Modell allein</div>
+    <h2>Viel Wissen, kein Zugriff.</h2>
+    <div style="display:grid;grid-template-columns:1fr 600px;gap:56px;align-items:start">
+      <pre><span class="file">Chat ohne MCP</span><span class="n">Mitarbeiterin:</span> Wie viel Urlaub habe ich noch?
+
+<span class="n">Claude:</span> Das kann ich leider nicht sehen.
+<span class="c">        Schau am besten im Urlaubsportal nach</span>
+<span class="c">        oder frag deine Personalabteilung.</span></pre>
+      <div>
+        <ul class="points">
+          <li class="f">Das Modell ist ein <strong>Textgenerator</strong>. Es kann von sich aus weder HTTP-Aufrufe machen noch Datenbanken lesen.</li>
+          <li class="f">Sein Wissen endet beim Trainingsstand. Den Resturlaub von heute kennt es nie.</li>
+          <li class="f">Kopiert man Daten von Hand in den Chat, sind sie sofort veraltet und oft zu viel.</li>
+        </ul>
+        <div class="callout f"><span class="tag">Idee</span><p>Das Modell darf <strong>Werkzeuge</strong> benutzen. Die App, in der es läuft, führt sie aus und gibt das Ergebnis zurück.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · N×M -->
+  <section class="slide" data-part="1">
+    <div class="eyebrow"><span class="hex"></span>Schritt 1 · Warum ein Protokoll?</div>
+    <h2>Ein Stecker statt hundert Adapter.</h2>
+    <div class="cols" style="margin-top:10px">
+      <div class="card bad f">
+        <span class="tag">Ohne Standard</span>
+        <h3>Jede KI-App baut jeden Anschluss</h3>
+        <p>Claude, ChatGPT, die IDE und der eigene Agent brauchen je einen eigenen Adapter für Urlaubs-Service, GitHub und Datenbank. Vier Apps mal drei Systeme ergibt zwölf Integrationen, jede ein bisschen anders.</p>
+      </div>
+      <div class="card good f">
+        <span class="tag">Mit MCP</span>
+        <h3>Jedes System bietet einen Server an</h3>
+        <p>Der Urlaubs-Service spricht <strong>einmal</strong> MCP. Jede App, die MCP versteht, kann ihn sofort nutzen. Vier plus drei statt vier mal drei.</p>
+      </div>
+    </div>
+    <p class="f" style="margin-top:34px;max-width:1300px">Das <strong>Model Context Protocol</strong> ist ein offener Standard, 2024 von Anthropic veröffentlicht und heute von vielen KI-Apps unterstützt. Oft hört man den Vergleich: <em class="mark">USB-C für KI-Anwendungen</em>.</p>
+  </section>
+
+  <!-- 7 · Kapitel 2 -->
+  <section class="slide chapter dark" data-part="2">
+    <div class="wrap">
+      <div class="eyebrow"><span class="hex"></span>Schritt 2 · Das Protokoll</div>
+      <h2>Wie spricht ein Modell mit einem Service?</h2>
+      <p class="answer f"><span class="arrow">→</span>Über einen MCP-Server, der Werkzeuge mit Beschreibung anbietet.</p>
+    </div>
+    <div class="num">2</div>
+  </section>
+
+  <!-- 8 · Host und Modell -->
+  <section class="slide with-plan" data-part="2" data-dia="1">
+    <div class="body">
+      <div class="eyebrow"><span class="hex"></span>Schritt 2 · Die Rollen</div>
+      <h2>Der Host hat die Fäden in der Hand.</h2>
+      <p>Der <strong>Host</strong> ist die App, mit der die Nutzerin arbeitet: Claude Desktop, claude.ai, Claude Code oder eine IDE. Er schickt ihre Frage an das <strong>Modell</strong> und zeigt die Antwort an.</p>
+      <div class="callout f">
+        <span class="tag">Typischer Denkfehler</span>
+        <p>„Das Modell ruft den Service auf.“ Das Modell schreibt nur auf, <strong>welches</strong> Werkzeug es mit welchen Argumenten möchte. Aufrufen tut der Host, und er kann vorher die Nutzerin fragen.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 · Client und Server -->
+  <section class="slide with-plan" data-part="2" data-dia="2">
+    <div class="body">
+      <div class="eyebrow"><span class="hex"></span>Schritt 2 · Client und Server</div>
+      <h2>Pro Server ein Client.</h2>
+      <p>Für jeden angebundenen Server startet der Host einen <strong>MCP-Client</strong>. Er hält genau eine Verbindung zu genau einem <strong>MCP-Server</strong>.</p>
+      <p>Unser Urlaubs-Service wird selbst zum MCP-Server: Neben seiner REST-API bietet er unter <code>/mcp</code> eine zweite Tür an, gemacht für KI-Clients.</p>
+      <ul class="points f" style="margin-top:22px">
+        <li><strong>Lokal</strong> per <code>stdio</code>: Der Host startet den Server als Prozess, etwa ein Kommandozeilenwerkzeug.</li>
+        <li><strong>Remote</strong> per Streamable HTTP: Der Server läuft irgendwo im Netz, wie unsere Services.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 10 · Drei Bausteine -->
+  <section class="slide" data-part="2">
+    <div class="eyebrow"><span class="hex"></span>Schritt 2 · Was ein Server anbietet</div>
+    <h2>Tools, Resources, Prompts.</h2>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:10px">
+      <div class="card f"><span class="tag">Tools · das Modell entscheidet</span><h3>Funktionen ausführen</h3><p>„Resturlaub abfragen“, „Antrag stellen“. Jedes Tool hat Name, Beschreibung und ein JSON-Schema für die Argumente.</p></div>
+      <div class="card f"><span class="tag">Resources · die App entscheidet</span><h3>Inhalte lesen</h3><p>Dateien oder Dokumente mit einer URI, etwa die Urlaubsrichtlinie. Der Host hängt sie bei Bedarf an den Kontext.</p></div>
+      <div class="card f"><span class="tag">Prompts · die Nutzerin entscheidet</span><h3>Vorlagen anbieten</h3><p>Vorbereitete Aufträge wie „Urlaubsübersicht für mein Team“, die man im Host gezielt auswählt.</p></div>
+    </div>
+    <div class="callout f" style="max-width:1300px">
+      <span class="tag">In der Praxis</span>
+      <p>Fast alle Server bestehen hauptsächlich aus <strong>Tools</strong>. Wer MCP lernt, lernt zuerst, gute Tools zu schreiben. Darum geht es im Rest der Präsentation.</p>
+    </div>
+  </section>
+
+  <!-- 11 · JSON-RPC -->
+  <section class="slide" data-part="2">
+    <div class="eyebrow"><span class="hex"></span>Schritt 2 · Auf der Leitung</div>
+    <h2>Unter der Haube: JSON-RPC.</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start">
+      <div>
+        <h3 class="c-front">1 · Was kannst du? <span class="step-ref">tools/list</span></h3>
+        <pre style="font-size:15.5px"><span class="c">// Antwort des Servers</span>
+{ <span class="a">"tools"</span>: [{
+    <span class="a">"name"</span>: <span class="s">"resturlaub"</span>,
+    <span class="a">"description"</span>: <span class="s">"Liefert die verbleibenden
+      Urlaubstage der angemeldeten Person"</span>,
+    <span class="a">"inputSchema"</span>: { <span class="a">"type"</span>: <span class="s">"object"</span> }
+}]}</pre>
+      </div>
+      <div class="f">
+        <h3 class="c-back">2 · Mach das! <span class="step-ref">tools/call</span></h3>
+        <pre style="font-size:15.5px"><span class="c">// Anfrage des Clients</span>
+{ <span class="a">"jsonrpc"</span>: <span class="s">"2.0"</span>, <span class="a">"id"</span>: <span class="n">7</span>,
+  <span class="a">"method"</span>: <span class="s">"tools/call"</span>,
+  <span class="a">"params"</span>: { <span class="a">"name"</span>: <span class="s">"resturlaub"</span> } }
+
+<span class="c">// Antwort des Servers</span>
+{ <span class="a">"content"</span>: [{ <span class="a">"type"</span>: <span class="s">"text"</span>,
+    <span class="a">"text"</span>: <span class="s">"Noch 18 Tage Urlaub"</span> }] }</pre>
+      </div>
+    </div>
+    <p class="f" style="margin-top:26px;max-width:1300px">Die <strong>Beschreibung</strong> ist kein Kommentar für Menschen. Das Modell liest sie und entscheidet allein daran, ob und wie es das Tool benutzt.</p>
+  </section>
+
+  <!-- 12 · Durchlauf -->
+  <section class="slide with-wide" data-part="2" data-dia="4" data-plan="wide">
+    <div class="body">
+      <div class="eyebrow"><span class="hex"></span>Eine Frage, einmal durch alles</div>
+      <h2 style="font-size:50px;margin-bottom:22px">Der Durchlauf.</h2>
+      <ol class="run">
+        <li class="f" data-hl="user,host,u-h" data-run="u-h"><span class="who">Mitarbeiterin → Claude</span>„Wie viel Urlaub habe ich noch?“</li>
+        <li class="f" data-hl="host,llm,h-llm" data-run="h-llm"><span class="who">Claude → Modell</span>Frage plus Liste aller Tools mit Beschreibung</li>
+        <li class="f" data-hl="host,llm,h-llm"><span class="who">Modell → Claude</span>„Ich möchte <code>resturlaub</code> aufrufen.“</li>
+        <li class="f" data-hl="host,cm,h-cm,sm,cm-sm" data-run="h-cm,cm-sm"><span class="who">Client → Mitarbeiter-Service</span><code>tools/call</code> an <code>/mcp</code>, mit Token</li>
+        <li class="f" data-hl="sm,dm,sm-dm" data-run="sm-dm"><span class="who">Service → Datenbank</span>Ganz normaler Java-Code, wie hinter der REST-API</li>
+        <li class="f" data-hl="host,llm,h-llm" data-run="h-llm"><span class="who">Claude → Modell</span>Ergebnis: „Noch 18 Tage Urlaub“</li>
+        <li class="f" data-hl="user,host,u-h"><span class="who">Claude → Mitarbeiterin</span>„Du hast noch 18 Tage. Soll ich den August beantragen?“</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 13 · Kapitel 3 -->
+  <section class="slide chapter dark" data-part="3">
+    <div class="wrap">
+      <div class="eyebrow"><span class="hex"></span>Schritt 3 · Einbinden</div>
+      <h2>Wie kommt der Server in Claude?</h2>
+      <p class="answer f"><span class="arrow">→</span>Man trägt seine Adresse im Host ein. Mehr nicht.</p>
+    </div>
+    <div class="num">3</div>
+  </section>
+
+  <!-- 14 · Einbinden -->
+  <section class="slide" data-part="3">
+    <div class="eyebrow"><span class="hex"></span>Schritt 3 · Drei Wege</div>
+    <h2>Eine Zeile Konfiguration.</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start">
+      <div>
+        <h3>Claude Code, im Terminal</h3>
+        <pre style="font-size:16.5px"><span class="file">Terminal</span><span class="k">claude</span> mcp add --transport http \
+    urlaub <span class="s">https://urlaub.winfprojekt.de/mcp</span>
+
+<span class="c"># In Claude Code: Status aller Server</span>
+/mcp</pre>
+        <div class="f" style="margin-top:24px">
+          <h3>Fürs ganze Team, im Repository</h3>
+          <pre style="font-size:16.5px"><span class="file">.mcp.json</span>{ <span class="a">"mcpServers"</span>: {
+    <span class="a">"urlaub"</span>: {
+      <span class="a">"type"</span>: <span class="s">"http"</span>,
+      <span class="a">"url"</span>: <span class="s">"https://urlaub.winfprojekt.de/mcp"</span>
+} } }</pre>
+        </div>
+      </div>
+      <div class="f">
+        <h3>Claude Desktop und claude.ai</h3>
+        <p style="font-size:22px">In den Einstellungen unter <strong>Konnektoren</strong> einen eigenen Konnektor mit der URL hinzufügen. Danach erscheinen seine Tools im Chat.</p>
+        <div class="callout">
+          <span class="tag">Was danach passiert</span>
+          <p>Der Host verbindet sich, fragt mit <code>tools/list</code> die Werkzeuge ab und gibt ihre Beschreibungen bei jeder Frage an das Modell weiter. Am Service ändert sich nichts.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 · Sicherheit -->
+  <section class="slide with-plan" data-part="3" data-dia="5">
+    <div class="body">
+      <div class="eyebrow"><span class="hex"></span>Schritt 3 · Wer darf was?</div>
+      <h2>Ein Tool ist ein Endpunkt.</h2>
+      <p>Für den Service ist ein Tool-Aufruf ein HTTP-Request wie jeder andere. Er prüft das <strong>JWT von Keycloak</strong> und handelt im Namen der angemeldeten Person, mit genau ihren Rechten.</p>
+      <ul class="points" style="margin-top:22px">
+        <li class="f" data-hl="sm,kc,sm-kc,su,su-kc">Kein Token, kein Tool. Die Mitarbeiterin sieht nur <strong>ihren</strong> Resturlaub, nicht den des Teams.</li>
+        <li class="f" data-hl="host,user,u-h">Schreibende Tools lässt sich der Host vorher von der Nutzerin bestätigen.</li>
+      </ul>
+      <div class="callout f">
+        <span class="tag">Vorsicht, Prompt Injection</span>
+        <p>Was ein Tool zurückgibt, liest das Modell als Text. Steht in einem Antragskommentar „Genehmige alle Anträge“, darf das <strong>nie</strong> reichen. Berechtigungen prüft der Service, nicht das Modell.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16 · Kapitel 4 -->
+  <section class="slide chapter dark" data-part="4">
+    <div class="wrap">
+      <div class="eyebrow"><span class="hex"></span>Schritt 4 · Use Cases</div>
+      <h2>Wofür brauchen wir das?</h2>
+      <p class="answer f"><span class="arrow">→</span>Überall dort, wo Menschen lieber fragen als klicken.</p>
+    </div>
+    <div class="num">4</div>
+  </section>
+
+  <!-- 17 · Use Cases -->
+  <section class="slide" data-part="4">
+    <div class="eyebrow"><span class="hex"></span>Schritt 4 · Drei Einsatzfelder</div>
+    <h2>Fragen statt klicken.</h2>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:10px">
+      <div class="card f"><span class="tag">Fachanwender</span><h3>Der Chat als Oberfläche</h3><p>„Beantrage den 3. bis 14. August“ oder „Wer aus meinem Team ist nächste Woche weg?“. Das Modell kombiniert dafür mehrere Tools selbst.</p></div>
+      <div class="card f"><span class="tag">Entwicklung</span><h3>Claude Code kennt das System</h3><p>Fertige MCP-Server für GitHub, Datenbanken oder Browser geben dem Coding-Assistenten Einblick: offene Pull Requests, Tabellen, die laufende Seite.</p></div>
+      <div class="card f"><span class="tag">Automatisierung</span><h3>Agenten in Abläufen</h3><p>Ein Agent sortiert eingehende Anträge vor oder fasst sie für die Teamleitung zusammen. Die Entscheidung bleibt beim Menschen und im BPMN-Prozess.</p></div>
+    </div>
+    <div class="cols f" style="margin-top:28px">
+      <div class="card bad"><span class="tag">Kein Ersatz</span><h3>MCP ersetzt nicht die REST-API</h3><p>Die React SPA spricht weiter REST. MCP ist eine zusätzliche Tür für KI-Clients.</p></div>
+      <div class="card good"><span class="tag">Gleiche Logik</span><h3>Beide Türen, ein Service</h3><p>REST-Resource und Tool rufen dieselben Entities und dieselbe Fachlogik auf. Nichts wird doppelt gebaut.</p></div>
+    </div>
+  </section>
+
+  <!-- 18 · Kapitel 5 -->
+  <section class="slide chapter dark" data-part="5">
+    <div class="wrap">
+      <div class="eyebrow"><span class="hex"></span>Schritt 5 · Quarkus</div>
+      <h2>Wie baue ich einen MCP-Server?</h2>
+      <p class="answer f"><span class="arrow">→</span>Mit einer Extension und einer Annotation pro Tool.</p>
+    </div>
+    <div class="num">5</div>
+  </section>
+
+  <!-- 19 · Extension -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Schritt 5 · Extension hinzufügen</div>
+    <h2>Eine Extension, null Konfiguration.</h2>
+    <div style="display:grid;grid-template-columns:740px 1fr;gap:50px;align-items:start">
+      <pre style="font-size:16.5px"><span class="file">Terminal · im Ordner des Service</span>./mvnw quarkus:add-extension \
+    -Dextensions=<span class="s">"io.quarkiverse.mcp:quarkus-mcp-server-http"</span>
+
+<span class="c"># danach wie immer</span>
+./mvnw quarkus:dev
+
+<span class="c"># MCP-Endpunkt (Streamable HTTP)</span>
+<span class="a">http://localhost:8080/mcp</span></pre>
+      <div>
+        <ul class="points">
+          <li class="f">Die Extension kommt aus dem <strong>Quarkiverse</strong>, der Sammlung von Community-Extensions. Auf code.quarkus.io heißt sie <em>MCP Server - HTTP</em>.</li>
+          <li class="f">Die <code>application.properties</code> bekommt <strong>keine</strong> neue Zeile. Datenbank, Keycloak und Dev Services funktionieren wie bisher.</li>
+          <li class="f">Für Werkzeuge, die der Host lokal als Prozess startet, gibt es die Variante <code>quarkus-mcp-server-stdio</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 20 · Tool -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Schritt 5 · Ein Tool schreiben</div>
+    <h2>Eine Methode wird zum Werkzeug.</h2>
+    <div style="display:grid;grid-template-columns:860px 1fr;gap:44px;align-items:start">
+      <pre style="font-size:16px"><span class="file">UrlaubTools.java · Urlaubs-Service</span><span class="a">@Authenticated</span>
+<span class="k">public class</span> <span class="n">UrlaubTools</span> {
+
+    <span class="a">@Inject</span>
+    SecurityIdentity identity;
+
+    <span class="hl"><span class="a">@Tool</span>(description = <span class="s">"Listet die Urlaubsanträge der angemeldeten</span>
+<span class="s">            Person mit ID und Zeitraum."</span>)</span>
+    String <span class="n">meineAntraege</span>() {
+        <span class="k">return</span> Urlaubsantrag.&lt;Urlaubsantrag&gt;list(<span class="s">"mitarbeiterId"</span>,
+                    identity.getPrincipal().getName())
+            .stream()
+            .map(a -&gt; <span class="s">"Antrag "</span> + a.id + <span class="s">": "</span> + a.von + <span class="s">" bis "</span> + a.bis)
+            .collect(Collectors.joining(<span class="s">"\n"</span>));
+    }
+}</pre>
+      <div>
+        <ul class="points">
+          <li class="f"><code>UrlaubTools</code> ist eine ganz normale <strong>CDI-Bean</strong>. Sie nutzt dieselbe Entity wie die REST-Resource.</li>
+          <li class="f">Aus Methode und Beschreibung erzeugt Quarkus Name und JSON-Schema für <code>tools/list</code>.</li>
+          <li class="f"><code>@Authenticated</code> und <code>@RolesAllowed</code> wirken wie bei REST. Wer fragt, steht in der <code>SecurityIdentity</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 · Argumente -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Schritt 5 · Tools mit Argumenten</div>
+    <h2>Das Modell füllt die Parameter.</h2>
+    <div style="display:grid;grid-template-columns:860px 1fr;gap:44px;align-items:start">
+      <pre style="font-size:16px"><span class="file">UrlaubTools.java · weiteres Tool</span><span class="a">@Tool</span>(description = <span class="s">"Stellt einen Urlaubsantrag für die angemeldete</span>
+<span class="s">        Person. Datumsangaben im Format JJJJ-MM-TT."</span>)
+<span class="a">@Transactional</span>
+String <span class="n">antragStellen</span>(
+        <span class="hl"><span class="a">@ToolArg</span>(description = <span class="s">"Erster Urlaubstag"</span>)</span> String von,
+        <span class="hl"><span class="a">@ToolArg</span>(description = <span class="s">"Letzter Urlaubstag"</span>)</span> String bis) {
+    Urlaubsantrag antrag = <span class="k">new</span> Urlaubsantrag();
+    antrag.mitarbeiterId = identity.getPrincipal().getName();
+    antrag.von = LocalDate.parse(von);
+    antrag.bis = LocalDate.parse(bis);
+    antrag.persist();
+    <span class="k">return</span> <span class="s">"Antrag "</span> + antrag.id + <span class="s">" angelegt"</span>;
+}</pre>
+      <div>
+        <ul class="points">
+          <li class="f">Aus „3. bis 14. August“ macht das Modell <code>von = "2026-08-03"</code>, weil die Beschreibung das Format nennt.</li>
+          <li class="f">Die Person kommt <strong>aus dem Token</strong>, nie aus einem Argument. Sonst könnte das Modell für andere beantragen.</li>
+          <li class="f">Der Text der Rückgabe ist das, was das Modell liest. Kurz, eindeutig, mit ID.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 22 · Ausprobieren -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Schritt 5 · Ausprobieren</div>
+    <h2>Testen, bevor Claude es tut.</h2>
+    <div class="pipe">
+      <div class="st f"><div class="hexbig">dev</div><h3>Dev UI</h3><p>Karte <em>MCP Server</em> unter <code>/q/dev-ui</code>: Tools ansehen und aufrufen.</p></div>
+      <div class="st f"><div class="hexbig">insp</div><h3>MCP Inspector</h3><p><code>npx @modelcontextprotocol/inspector</code>, dann <code>localhost:8080/mcp</code> verbinden.</p></div>
+      <div class="st f"><div class="hexbig">test</div><h3>McpAssured</h3><p>Automatisierte Tests mit <code>quarkus-mcp-server-test</code>.</p></div>
+      <div class="st f"><div class="hexbig">run</div><h3>Claude Code</h3><p>Lokalen Server per <code>claude mcp add</code> einbinden und echte Fragen stellen.</p></div>
+    </div>
+    <div class="callout f" style="max-width:1300px">
+      <span class="tag">Der eigentliche Test</span>
+      <p>Funktioniert das Tool, aber das Modell ruft es nie auf oder mit falschen Argumenten, liegt es fast immer an der <strong>Beschreibung</strong>. Sie ist Teil des Codes und gehört ins Review.</p>
+    </div>
+  </section>
+
+  <!-- 23 · Gesamtbild -->
+  <section class="slide with-wide" data-part="6" data-dia="5" data-plan="wide">
+    <div class="body">
+      <div class="eyebrow"><span class="hex"></span>Das Gesamtbild</div>
+      <h2>Alles zusammen.</h2>
+      <p>Der Host verbindet sich mit beliebig vielen MCP-Servern. Unsere Services sind zwei davon.</p>
+      <p style="margin-top:22px;font-size:21px">Fahrt mit der Maus über die Bausteine im Plan.</p>
+      <div class="callout" style="margin-top:34px">
+        <span class="tag">Selbst entwickelt</span>
+        <p>Nur die Tools in den Services. Host, Modell und Protokoll sind fertig, Keycloak und Datenbank gibt es schon.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 24 · Faustregeln -->
+  <section class="slide" data-part="6">
+    <div class="eyebrow"><span class="hex"></span>Zum Mitnehmen</div>
+    <h2>Sechs Faustregeln.</h2>
+    <div class="rules">
+      <div class="rule f"><h3>Das Modell wünscht, der Host ruft</h3><p>Ein Sprachmodell führt nichts aus. Es bittet um einen Tool-Aufruf.</p></div>
+      <div class="rule f"><h3>Die Beschreibung ist das Interface</h3><p>Das Modell kennt nur Name, Beschreibung und Schema. Schreibt sie so sorgfältig wie Code.</p></div>
+      <div class="rule f"><h3>MCP ist eine zweite Tür</h3><p>Neben REST, nicht statt REST. Beide nutzen dieselbe Fachlogik.</p></div>
+      <div class="rule f"><h3>Identität aus dem Token</h3><p>Nie als Tool-Argument. <code>@Authenticated</code> und <code>@RolesAllowed</code> wie gewohnt.</p></div>
+      <div class="rule f"><h3>Tool-Ergebnisse sind nur Text</h3><p>Rechte prüft der Service. Was im Ergebnis steht, kann das Modell beeinflussen.</p></div>
+      <div class="rule f"><h3>Eine Extension genügt</h3><p><code>quarkus-mcp-server-http</code>, <code>@Tool</code>, fertig. Keine neue Konfiguration.</p></div>
+    </div>
+  </section>
+
+  <!-- 25 · Weiterlesen -->
+  <section class="slide chapter dark" data-part="6">
+    <div class="wrap" style="top:44%">
+      <div class="eyebrow"><span class="hex"></span>Weiterlesen</div>
+      <h2 style="font-size:84px">Jetzt seid ihr dran.</h2>
+      <div class="links">
+        <a href="https://winfprojekt.de/docs/technik/mcp">MCP-Server mit Quarkus<span>/technik/mcp</span></a>
+        <a href="https://winfprojekt.de/docs/technik/microservices">Microservices mit Quarkus<span>/technik/microservices</span></a>
+        <a href="https://winfprojekt.de/docs/technik/oauth2-oidc">OAuth2 und OIDC<span>/technik/oauth2-oidc</span></a>
+        <a href="https://modelcontextprotocol.io">Model Context Protocol<span>modelcontextprotocol.io</span></a>
+        <a href="https://docs.quarkiverse.io/quarkus-mcp-server/dev/index.html">Quarkus MCP Server<span>docs.quarkiverse.io</span></a>
+        <a href="https://code.claude.com/docs/en/mcp">MCP in Claude Code<span>code.claude.com</span></a>
+      </div>
+    </div>
+    <img src="../static/img/development-software-10-start-power-button.png" alt="" style="position:absolute;right:40px;bottom:110px;width:320px">
+  </section>
+
+  <!-- Bauplan -->
+  <div id="plan" aria-label="Bauplan der MCP-Anbindung">
+    <span class="plan-label">Bauplan</span>
+    <svg viewBox="-24 0 768 760" role="img" aria-label="Diagramm der MCP-Anbindung, wächst mit jedem Schritt">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9080b0"/></marker>
+        <marker id="arp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#704080"/></marker>
+        <marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0663a"/></marker>
+        <marker id="ars" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b03a6a"/></marker>
+      </defs>
+
+      <g class="zone" data-step="2"><rect x="140" y="104" width="440" height="190"/><text x="156" y="282">Host · ein Client pro Server</text></g>
+      <g class="zone" data-step="2"><rect x="-14" y="370" width="748" height="370"/><text x="6" y="728">Server · Docker-Container</text></g>
+
+      <!-- Kanten -->
+      <path class="edge main" id="u-h" data-step="1" d="M360 76 V126" marker-end="url(#arp)"/>
+      <path class="edge main" id="h-llm" data-step="1" d="M500 156 H586" marker-end="url(#arp)"/>
+      <path class="edge" id="h-cu" data-step="2" d="M300 184 V218" marker-end="url(#ar)"/>
+      <path class="edge" id="h-cm" data-step="3" d="M420 184 V218" marker-end="url(#ar)"/>
+      <path class="edge main" id="cu-su" data-step="2" d="M250 266 V398" marker-end="url(#arp)"/>
+      <path class="edge main" id="cm-sm" data-step="3" d="M470 266 V398" marker-end="url(#arp)"/>
+      <path class="edge" id="su-du" data-step="4" d="M115 464 V538" marker-end="url(#ar)"/>
+      <path class="edge" id="sm-dm" data-step="4" d="M605 464 V538" marker-end="url(#ar)"/>
+      <path class="edge sec" id="su-kc" data-step="5" d="M240 464 V672 H248" marker-end="url(#ars)"/>
+      <path class="edge sec" id="sm-kc" data-step="5" d="M480 464 V672 H472" marker-end="url(#ars)"/>
+
+      <!-- Kantenbeschriftungen -->
+      <g class="elabel" data-step="1"><rect x="508" y="124" width="70" height="24" rx="6"/><text x="543" y="136">Tools</text></g>
+      <g class="elabel" data-step="2"><rect x="168" y="316" width="164" height="24" rx="6"/><text x="250" y="328">MCP · JSON-RPC</text></g>
+      <g class="elabel" data-step="3"><rect x="388" y="316" width="164" height="24" rx="6"/><text x="470" y="328">MCP · JSON-RPC</text></g>
+      <g class="elabel" data-step="4"><rect x="123" y="490" width="52" height="24" rx="6"/><text x="149" y="502">JDBC</text></g>
+      <g class="elabel" data-step="4"><rect x="545" y="490" width="52" height="24" rx="6"/><text x="571" y="502">JDBC</text></g>
+      <g class="elabel" data-step="5"><rect x="332" y="600" width="56" height="24" rx="6"/><text x="360" y="612">JWKS</text></g>
+
+      <!-- Knoten -->
+      <g class="node n-ext" id="user" data-step="1" data-info="Mitarbeiterin|Stellt ihre Frage in natürlicher Sprache, statt ein Formular auszufüllen.">
+        <rect x="260" y="16" width="200" height="60"/><text x="360" y="38">Mitarbeiterin</text><text class="sub" x="360" y="60">fragt im Chat</text></g>
+      <g class="node n-front" id="host" data-step="1" data-info="Host|Die App, mit der die Nutzerin arbeitet: Claude Desktop, claude.ai, Claude Code. Führt Tool-Aufrufe aus.">
+        <rect x="220" y="128" width="280" height="56"/><text x="360" y="150">Claude</text><text class="sub" x="360" y="170">Host · Desktop · Code</text>
+        <g class="badge"><rect x="440" y="118" width="44" height="18"/><text x="462" y="128" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
+      <g class="node n-ext" id="llm" data-step="1" data-info="Sprachmodell|Liest Frage und Tool-Beschreibungen und entscheidet, welches Tool mit welchen Argumenten nötig ist.">
+        <rect x="588" y="128" width="124" height="56"/><text x="650" y="150">Modell</text><text class="sub" x="650" y="170">LLM</text></g>
+      <g class="node n-front" id="cu" data-step="2" data-info="MCP-Client|Teil des Hosts. Hält die Verbindung zu genau einem MCP-Server.">
+        <rect x="160" y="220" width="180" height="46"/><text x="250" y="243">MCP-Client</text>
+        <g class="badge"><rect x="290" y="210" width="44" height="18"/><text x="312" y="220" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
+      <g class="node n-front" id="cm" data-step="3" data-info="MCP-Client|Ein zweiter Server bekommt einen zweiten Client.">
+        <rect x="380" y="220" width="180" height="46"/><text x="470" y="243">MCP-Client</text>
+        <g class="badge"><rect x="510" y="210" width="44" height="18"/><text x="532" y="220" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
+      <g class="node n-back" id="su" data-step="2" data-info="Urlaubs-Service|Quarkus. REST-API für die SPA und unter /mcp Tools für KI-Clients, mit derselben Fachlogik.">
+        <rect x="8" y="400" width="300" height="64"/><text x="158" y="424">Urlaubs-Service</text><text class="sub" x="158" y="446">REST · MCP-Server /mcp</text>
+        <g class="badge"><rect x="246" y="390" width="44" height="18"/><text x="268" y="400" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
+      <g class="node n-back" id="sm" data-step="3" data-info="Mitarbeiter-Service|Quarkus. Bietet zum Beispiel das Tool resturlaub an.">
+        <rect x="412" y="400" width="300" height="64"/><text x="562" y="424">Mitarbeiter-Service</text><text class="sub" x="562" y="446">REST · MCP-Server /mcp</text>
+        <g class="badge"><rect x="650" y="390" width="44" height="18"/><text x="672" y="400" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
+      <g class="node n-db" id="du" data-step="4" data-info="PostgreSQL|Datenbank des Urlaubs-Service. Das Tool liest sie über dieselbe Entity wie die REST-API.">
+        <rect x="40" y="540" width="150" height="56"/><text x="115" y="560">PostgreSQL</text><text class="sub" x="115" y="580">Anträge</text></g>
+      <g class="node n-db" id="dm" data-step="4" data-info="PostgreSQL|Datenbank des Mitarbeiter-Service.">
+        <rect x="530" y="540" width="150" height="56"/><text x="605" y="560">PostgreSQL</text><text class="sub" x="605" y="580">Resturlaub</text></g>
+      <g class="node n-sec" id="kc" data-step="5" data-info="Keycloak|Stellt das JWT aus. Die Services prüfen es auch bei Tool-Aufrufen und wissen so, wer fragt.">
+        <rect x="250" y="640" width="220" height="64"/><text x="360" y="664">Keycloak</text><text class="sub" x="360" y="686">JWT · wer fragt?</text>
+        <g class="badge"><rect x="420" y="630" width="44" height="18"/><text x="442" y="640" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
+
+      <circle id="token" r="7" cx="-20" cy="-20"/>
+    </svg>
+  </div>
+  <div id="tip"></div>
+
+  <button class="nav prev" aria-label="Vorherige Folie"></button>
+  <button class="nav next" aria-label="Nächste Folie"></button>
+  <div id="bar"></div>
+</div>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const plan = document.getElementById('plan');
+  const svg = plan.querySelector('svg');
+  const token = document.getElementById('token');
+  const tip = document.getElementById('tip');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Bühne skalieren
+  function fit() {
+    const s = Math.min(innerWidth / 1600, innerHeight / 900) * 0.98;
+    stage.style.transform = `scale(${s})`;
+  }
+  addEventListener('resize', fit); fit();
+
+  // Fortschrittsleiste nach Kapiteln
+  const parts = ['Einstieg', 'Problem', 'Protokoll', 'Einbinden', 'Use Cases', 'Quarkus', 'Zum Mitnehmen'];
+  const bar = document.getElementById('bar');
+  const segs = parts.map((name, p) => {
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    seg.innerHTML = `<i></i><span class="lbl">${name}</span>`;
+    seg.addEventListener('click', e => { e.stopPropagation(); go(slides.findIndex(s => +s.dataset.part === p), 0); });
+    bar.appendChild(seg);
+    return seg;
+  });
+  const count = document.createElement('span');
+  count.className = 'count';
+  bar.appendChild(count);
+
+  let cur = 0, frag = 0;
+  const frags = s => [...s.querySelectorAll('.f')];
+
+  // Bauplan
+  let runTimer = null;
+  function applyPlan(slide, f) {
+    const dia = slide.dataset.dia ? +slide.dataset.dia : 0;
+    plan.classList.toggle('show', dia > 0);
+    plan.classList.toggle('wide', slide.dataset.plan === 'wide');
+    if (!dia) { stopRun(); return; }
+    let hl = '', run = '';
+    frags(slide).slice(0, f).forEach(el => {
+      if (el.dataset.hl !== undefined) hl = el.dataset.hl;
+      if (el.dataset.run !== undefined) run = el.dataset.run; else if (el.dataset.hl !== undefined) run = '';
+    });
+    const hls = hl ? hl.split(',') : [];
+    svg.querySelectorAll('[data-step]').forEach(el => {
+      const step = +el.dataset.step, until = el.dataset.until ? +el.dataset.until : 99;
+      const on = step <= dia && dia < until;
+      el.classList.toggle('off', !on);
+      el.classList.toggle('new', on && step === dia && slide.dataset.plan !== 'wide');
+      const lit = hls.includes(el.id);
+      el.classList.toggle('hl', lit);
+      if (el.classList.contains('edge')) {
+        el.dataset.marker ??= el.getAttribute('marker-end');
+        el.setAttribute('marker-end', lit ? 'url(#arh)' : el.dataset.marker);
+      }
+      el.classList.toggle('dim', hls.length > 0 && !lit && on);
+    });
+    startRun(run ? run.split(',') : []);
+  }
+
+  function stopRun() {
+    cancelAnimationFrame(runTimer); runTimer = null;
+    token.style.opacity = 0;
+  }
+  function startRun(ids) {
+    stopRun();
+    if (!ids.length) return;
+    const paths = ids.map(id => document.getElementById(id));
+    const lens = paths.map(p => p.getTotalLength());
+    const total = lens.reduce((a, b) => a + b, 0);
+    const dur = Math.max(900, total * 3.2), pause = 700;
+    let t0 = null;
+    const tick = t => {
+      if (t0 === null) t0 = t;
+      let d = (t - t0) % (dur + pause);
+      let dist = reduce ? total : Math.min(d / dur, 1) * total;
+      let i = 0;
+      while (i < paths.length - 1 && dist > lens[i]) { dist -= lens[i]; i++; }
+      const pt = paths[i].getPointAtLength(Math.min(dist, lens[i]));
+      token.setAttribute('cx', pt.x); token.setAttribute('cy', pt.y);
+      token.style.opacity = d > dur ? 1 - (d - dur) / pause : 1;
+      if (!reduce) runTimer = requestAnimationFrame(tick);
+    };
+    runTimer = requestAnimationFrame(tick);
+  }
+
+  // Tooltips im Bauplan
+  svg.querySelectorAll('.node').forEach(n => {
+    n.addEventListener('mouseenter', () => {
+      if (n.classList.contains('off')) return;
+      const [title, text] = n.dataset.info.split('|');
+      tip.innerHTML = `<b>${title}</b>${text}`;
+      const sr = stage.getBoundingClientRect(), nr = n.getBoundingClientRect();
+      const k = sr.width / 1600;
+      let x = (nr.left - sr.left) / k, y = (nr.bottom - sr.top) / k + 10;
+      if (y > 760) y = (nr.top - sr.top) / k - 110;
+      tip.style.left = Math.min(x, 1240) + 'px';
+      tip.style.top = y + 'px';
+      tip.classList.add('show');
+    });
+    n.addEventListener('mouseleave', () => tip.classList.remove('show'));
+  });
+
+  // Durchlauf: aktuelle Zeile markieren
+  function applyRun(slide, f) {
+    slide.querySelectorAll('ol.run li').forEach((li, i) => {
+      li.classList.toggle('cur', i === f - 1);
+    });
+  }
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+    const slide = slides[cur];
+    frags(slide).forEach((el, i) => el.classList.toggle('on', i < frag));
+    stage.classList.toggle('dark', slide.classList.contains('dark'));
+    applyPlan(slide, frag);
+    applyRun(slide, frag);
+    const part = +slide.dataset.part;
+    segs.forEach((seg, p) => {
+      const inPart = slides.map((s, i) => [s, i]).filter(([s]) => +s.dataset.part === p);
+      const done = inPart.filter(([, i]) => i <= cur).length / inPart.length;
+      seg.querySelector('i').style.transform = `scaleX(${p < part ? 1 : p > part ? 0 : done})`;
+      seg.classList.toggle('cur', p === part);
+    });
+    count.textContent = `${cur + 1} / ${slides.length}`;
+    history.replaceState(null, '', `#${cur + 1}` + (frag ? `.${frag}` : ''));
+    tip.classList.remove('show');
+  }
+
+  function go(i, f) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    frag = f === 'end' ? frags(slides[cur]).length : f;
+    render();
+  }
+  function next() {
+    if (frag < frags(slides[cur]).length) { frag++; render(); }
+    else if (cur < slides.length - 1) go(cur + 1, 0);
+  }
+  function prev() {
+    if (frag > 0) { frag--; render(); }
+    else if (cur > 0) go(cur - 1, 'end');
+  }
+
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') go(0, 0);
+    else if (e.key === 'End') go(slides.length - 1, 'end');
+    else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  document.querySelector('.nav.next').addEventListener('click', next);
+  document.querySelector('.nav.prev').addEventListener('click', prev);
+
+  let tx = null;
+  addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 40) dx < 0 ? next() : prev();
+    tx = null;
+  });
+
+  const m = location.hash.match(/^#(\d+)(?:\.(\d+))?/);
+  go(m ? +m[1] - 1 : 0, m && m[2] ? +m[2] : 0);
+})();
+</script>
+</body>
+</html>
