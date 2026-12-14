@@ -267,6 +267,11 @@
   transition: transform 0.4s var(--wp-ease), box-shadow 0.4s var(--wp-ease), border-color 0.4s;
 }
 
+.slides + .slides {
+  margin-top: 1rem;
+  animation-delay: 0.75s;
+}
+
 [data-theme='dark'] .slides {
   background: var(--wp-paper-2);
 }

@@ -115,6 +115,22 @@ export default function Home(): ReactNode {
             Öffnen <span className={styles.arrow} aria-hidden>→</span>
           </span>
         </a>
+
+        <a className={styles.slides} href={useBaseUrl('/slides/mcp.html')} data-spotlight>
+          <span className={styles.slidesThumb} aria-hidden>
+            <span className={styles.slidesBar}>
+              <i /><i /><i /><i /><i />
+            </span>
+          </span>
+          <span className={styles.slidesText}>
+            <span className={styles.tag}>Präsentation</span>
+            <strong>MCP-Server</strong>
+            <span>Wie Claude über das Model Context Protocol auf eure Microservices zugreift.</span>
+          </span>
+          <span className={styles.slidesCta}>
+            Öffnen <span className={styles.arrow} aria-hidden>→</span>
+          </span>
+        </a>
       </main>
     </Layout>
   );
