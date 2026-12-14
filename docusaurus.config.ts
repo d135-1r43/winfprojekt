@@ -2,6 +2,8 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import type {Plugin} from '@docusaurus/types';
+// Ergänzt webpacks Configuration-Typ um devServer (nur Typen, zur Laufzeit entfernt)
+import type {} from 'webpack-dev-server';
 import {cp, readdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
