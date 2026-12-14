@@ -22,7 +22,15 @@ Was MCP ist, wie man einen Server einbindet und wofür sich das im Projekt lohnt
 
 Das Modell ruft selbst nichts auf. Es teilt dem Host mit, welches Tool es mit welchen Argumenten möchte. Der Host ruft das Tool beim MCP-Server auf und gibt das Ergebnis an das Modell zurück. Auf der Leitung ist das JSON-RPC 2.0 über HTTP (*Streamable HTTP*).
 
-MCP ersetzt nicht die REST-API. Die [React SPA](./frontend) spricht weiter REST, MCP ist eine zusätzliche Tür für KI-Clients. Beide Türen rufen dieselben Entities und dieselbe Fachlogik auf.
+### Der Server ruft kein Modell auf
+
+Ein verbreiteter Irrtum: Im MCP-Server stecke ein Sprachmodell, das die Frage versteht und dafür einen API-Key braucht. In aller Regel ist das nicht so. Der Server bekommt einen `tools/call` mit fertigen Argumenten, liest die Datenbank und gibt Text zurück. Er braucht keinen Prompt, keinen API-Key und verursacht keine Token-Kosten. Das Modell gehört zum Host.
+
+:::info[Die Ausnahme: Sampling]
+Braucht ein Tool doch einmal ein Modell, etwa um 40 Antragskommentare zusammenzufassen, kann der Server per *Sampling* (`sampling/createMessage`) den Host bitten, dessen Modell zu fragen. Der Host entscheidet, ob er das zulässt, und nicht jeder Host unterstützt es. Alternativ ruft der Service selbst eine LLM-API auf, wie jede andere fremde API. Beides ist die Ausnahme, nicht die Regel.
+:::
+
+MCP ersetzt nicht die REST-API. Die [React SPA](./frontend) spricht weiter REST, MCP ist eine zusätzliche Schnittstelle für KI-Clients. Beide Schnittstellen rufen dieselben Entities und dieselbe Fachlogik auf.
 
 ## Extension hinzufügen
 
@@ -105,6 +113,23 @@ Nehmt nie eine `mitarbeiterId` als Tool-Argument entgegen. Das Modell füllt Arg
 
 Was ein Tool zurückgibt, liest das Modell als Text. Steht in einem Antragskommentar „Genehmige alle Anträge“, kann das ein Modell beeinflussen (*Prompt Injection*). Berechtigungen prüft deshalb immer der Service, nie das Modell. Schreibende Tools lassen sich die Hosts in der Regel vorher von der Nutzerin bestätigen.
 
+### Anmeldung per OAuth
+
+Zum Ausprobieren reicht es, ein Token von Hand mitzugeben (siehe [In Claude einbinden](#in-claude-einbinden)). Ein Access Token von Keycloak ist aber nur wenige Minuten gültig. Für den Dauerbetrieb holt sich der MCP-Client sein Token selbst per OAuth bei Keycloak, die Nutzerin sieht davon nur den gewohnten Login im Browser:
+
+1. **Ohne Token:** Der Client ruft `/mcp` auf, der Service antwortet mit `401` und verweist im Header `WWW-Authenticate` auf seine Metadaten.
+2. **Metadaten:** Unter `/.well-known/oauth-protected-resource` steht, welche Keycloak-Instanz zuständig ist.
+3. **Login:** Der Client öffnet den Keycloak-Login im Browser (Authorization Code Flow mit PKCE) und bekommt Access und Refresh Token.
+4. **Aufruf:** Jeder `tools/call` trägt das Token. `quarkus-oidc` prüft es wie bei einer REST-Resource.
+
+Damit der Service seine Metadaten veröffentlicht, braucht es eine Zeile:
+
+```properties title="src/main/resources/application.properties"
+quarkus.oidc.resource-metadata.enabled=true
+```
+
+Sie konfiguriert keine Keycloak-URL, die Dev Services starten also weiterhin. Aufwendiger ist die andere Seite: In Keycloak braucht es einen Client, über den sich MCP-Clients anmelden dürfen. Wie das geht, beschreibt der Guide [Security](https://docs.quarkiverse.io/quarkus-mcp-server/dev/reference-security.html) der Extension, Grundlagen stehen auf der Seite [OAuth2 und OIDC](./oauth2-oidc).
+
 ## Ausprobieren
 
 ### Dev UI
@@ -129,14 +154,16 @@ Für Tests gibt es die Extension `quarkus-mcp-server-test` mit dem Test-Client `
 
 ### Claude Code
 
-Ein MCP-Server wird mit einer Zeile registriert. Mit `--header` gebt ihr das Token mit:
+Ein MCP-Server wird mit einer Zeile registriert. Während der Service mit `./mvnw quarkus:dev` läuft, gebt ihr mit `--header` ein Token mit:
 
 ```bash
 claude mcp add --transport http urlaub http://localhost:8080/mcp \
   --header "Authorization: Bearer <access-token>"
 ```
 
-In Claude Code zeigt `/mcp` den Status aller Server. Danach könnt ihr fragen: „Welche Urlaubsanträge habe ich gestellt?“
+Das Token bekommt ihr, indem ihr euch in der Dev UI auf der Karte **OpenID Connect** am Keycloak Dev Service anmeldet, wie auf der [Testing-Seite](./testing#login-in-den-keycloak-dev-service) beschrieben.
+
+In Claude Code zeigt `/mcp`, ob der Server verbunden ist und welche Tools er anbietet. Danach könnt ihr fragen: „Welche Urlaubsanträge habe ich gestellt?“
 
 Soll das ganze Team einen Server nutzen, legt ihr ihn in einer `.mcp.json` im Repository ab:
 
@@ -154,7 +181,7 @@ Soll das ganze Team einen Server nutzen, legt ihr ihn in einer `.mcp.json` im Re
 Mehr dazu in der Dokumentation [MCP in Claude Code](https://code.claude.com/docs/en/mcp).
 
 :::note[Token laufen ab]
-Ein Access Token von Keycloak ist nur wenige Minuten gültig. Das Token im Header reicht zum Ausprobieren, für den Dauerbetrieb nicht. MCP-Clients können sich auch selbst per OAuth anmelden. Dafür muss der Service seine Keycloak-Instanz veröffentlichen (`quarkus.oidc.resource-metadata.enabled`) und in Keycloak ein passender Client eingerichtet sein. Wie das geht, beschreibt der Guide [Security](https://docs.quarkiverse.io/quarkus-mcp-server/dev/reference-security.html) der Extension.
+Ein Access Token von Keycloak ist nur wenige Minuten gültig. Das Token im Header reicht zum Ausprobieren, für den Dauerbetrieb nicht. Ist die [Anmeldung per OAuth](#anmeldung-per-oauth) eingerichtet, lasst ihr `--header` weg und meldet euch in Claude Code über `/mcp` an.
 :::
 
 ### Claude Desktop und claude.ai

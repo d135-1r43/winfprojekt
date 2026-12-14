@@ -374,7 +374,7 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <div style="display:grid;grid-template-columns:1fr 520px;gap:50px;align-items:center;min-height:560px">
       <div>
         <p class="lead">Eine Mitarbeiterin stellt die Frage nicht im Formular, sondern im Chat mit Claude. Danach möchte sie gleich noch Urlaub vom 3. bis 14. August beantragen.</p>
-        <p class="lead f" style="margin-top:28px">Das Modell ist klug, aber es kennt weder sie noch unseren Urlaubs-Service. Damit es antworten kann, braucht es eine <em class="mark">Tür zu unseren Daten</em>. Diese Tür heißt MCP.</p>
+        <p class="lead f" style="margin-top:28px">Das Modell ist klug, aber es kennt weder sie noch unseren Urlaubs-Service. Es muss ihren Resturlaub nachschlagen und den Antrag stellen können, also <em class="mark">Funktionen unseres Services aufrufen</em>, und zwar mit ihren Rechten. Wie es diese Funktionen findet und aufruft, regelt MCP.</p>
       </div>
       <img src="../static/img/development-software-09-teamwork-videoconferencing.png" alt="" style="width:520px">
     </div>
@@ -383,7 +383,7 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
   <!-- 3 · Fragen → Antworten -->
   <section class="slide" data-part="0">
     <div class="eyebrow"><span class="hex"></span>Was uns heute beschäftigt</div>
-    <h2>Fünf Fragen, fünf Schritte.</h2>
+    <h2>Vom fehlenden Kontext zum eigenen MCP-Server.</h2>
     <table class="map">
       <thead><tr><th>Frage</th><th>Antwort</th><th>Schritt</th></tr></thead>
       <tbody>
@@ -475,11 +475,33 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <div class="eyebrow"><span class="hex"></span>Schritt 2 · Client und Server</div>
       <h2>Pro Server ein Client.</h2>
       <p>Für jeden angebundenen Server startet der Host einen <strong>MCP-Client</strong>. Er hält genau eine Verbindung zu genau einem <strong>MCP-Server</strong>.</p>
-      <p>Unser Urlaubs-Service wird selbst zum MCP-Server: Neben seiner REST-API bietet er unter <code>/mcp</code> eine zweite Tür an, gemacht für KI-Clients.</p>
+      <p>Unser Urlaubs-Service wird selbst zum MCP-Server: Neben seiner REST-API bietet er unter <code>/mcp</code> eine zweite Schnittstelle an, gemacht für KI-Clients.</p>
       <ul class="points f" style="margin-top:22px">
         <li><strong>Lokal</strong> per <code>stdio</code>: Der Host startet den Server als Prozess, etwa ein Kommandozeilenwerkzeug.</li>
         <li><strong>Remote</strong> per Streamable HTTP: Der Server läuft irgendwo im Netz, wie unsere Services.</li>
       </ul>
+    </div>
+  </section>
+
+  <!-- 9a · Kein Modell im Server -->
+  <section class="slide" data-part="2">
+    <div class="eyebrow"><span class="hex"></span>Schritt 2 · Wo steckt die KI?</div>
+    <h2>Der Server ruft kein Modell auf.</h2>
+    <div class="cols" style="margin-top:10px">
+      <div class="card bad f">
+        <span class="tag">Verbreiteter Irrtum</span>
+        <h3>„Im MCP-Server steckt ein LLM“</h3>
+        <p>Man stellt sich vor, der Server versteht die Frage, schickt sie an ein Sprachmodell und braucht dafür einen API-Key. So ist es in aller Regel nicht.</p>
+      </div>
+      <div class="card good f">
+        <span class="tag">So ist es</span>
+        <h3>Ganz normaler Code</h3>
+        <p>Der Server bekommt ein <code>tools/call</code> mit fertigen Argumenten, liest die Datenbank und gibt Text zurück. Kein Prompt, kein API-Key, keine Token-Kosten. Das Modell gehört zum <strong>Host</strong>.</p>
+      </div>
+    </div>
+    <div class="callout f" style="max-width:1300px;margin-top:30px">
+      <span class="tag">Die Ausnahme</span>
+      <p>Braucht ein Tool doch ein Modell, etwa um 40 Antragskommentare zusammenzufassen, kann der Server per <strong>Sampling</strong> (<code>sampling/createMessage</code>) den Host bitten, dessen Modell zu fragen. Der Host entscheidet, ob er das zulässt, und nicht jeder Host unterstützt es. Oder der Service ruft selbst eine LLM-API auf, wie jede andere fremde API. Beides ist die Ausnahme, nicht die Regel.</p>
     </div>
   </section>
 
@@ -624,8 +646,8 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <div class="card f"><span class="tag">Automatisierung</span><h3>Agenten in Abläufen</h3><p>Ein Agent sortiert eingehende Anträge vor oder fasst sie für die Teamleitung zusammen. Die Entscheidung bleibt beim Menschen und im BPMN-Prozess.</p></div>
     </div>
     <div class="cols f" style="margin-top:28px">
-      <div class="card bad"><span class="tag">Kein Ersatz</span><h3>MCP ersetzt nicht die REST-API</h3><p>Die React SPA spricht weiter REST. MCP ist eine zusätzliche Tür für KI-Clients.</p></div>
-      <div class="card good"><span class="tag">Gleiche Logik</span><h3>Beide Türen, ein Service</h3><p>REST-Resource und Tool rufen dieselben Entities und dieselbe Fachlogik auf. Nichts wird doppelt gebaut.</p></div>
+      <div class="card bad"><span class="tag">Kein Ersatz</span><h3>MCP ersetzt nicht die REST-API</h3><p>Die React SPA spricht weiter REST. MCP ist eine zusätzliche Schnittstelle für KI-Clients.</p></div>
+      <div class="card good"><span class="tag">Gleiche Logik</span><h3>Zwei Schnittstellen, ein Service</h3><p>REST-Resource und Tool rufen dieselben Entities und dieselbe Fachlogik auf. Nichts wird doppelt gebaut.</p></div>
     </div>
   </section>
 
@@ -737,6 +759,54 @@ String <span class="n">antragStellen</span>(
     </div>
   </section>
 
+  <!-- 22a · Registrieren -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Schritt 5 · In Claude registrieren</div>
+    <h2>Vom Laptop in den Chat.</h2>
+    <div style="display:grid;grid-template-columns:780px 1fr;gap:50px;align-items:start">
+      <pre style="font-size:16.5px"><span class="file">Terminal · Service läuft mit quarkus:dev</span><span class="k">claude</span> mcp add --transport http \
+    urlaub <span class="s">http://localhost:8080/mcp</span> \
+    --header <span class="s">"Authorization: Bearer $TOKEN"</span>
+
+<span class="c"># In Claude Code: verbunden? welche Tools?</span>
+/mcp
+
+<span class="c"># Dann einfach fragen</span>
+<span class="s">„Welche Urlaubsanträge habe ich gestellt?“</span></pre>
+      <div>
+        <ul class="points">
+          <li class="f">Das Token holt ihr euch in der Dev UI: Karte <strong>OpenID Connect</strong>, Login am Keycloak Dev Service.</li>
+          <li class="f"><code>/mcp</code> zeigt, ob der Server verbunden ist und welche Tools er anbietet.</li>
+          <li class="f">Fürs Team kommt derselbe Eintrag mit der öffentlichen URL in die <code>.mcp.json</code> im Repository. Claude Desktop und claude.ai brauchen ohnehin die öffentliche URL.</li>
+        </ul>
+        <div class="callout f" style="margin-top:28px">
+          <span class="tag">Token laufen ab</span>
+          <p>Ein Token von Keycloak gilt nur wenige Minuten. Zum Ausprobieren reicht das. Dauerhaft meldet sich der Client selbst an, dazu gleich der Exkurs.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 22b · Exkurs OIDC (bewusst nicht im Bauplan) -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Exkurs · Absicherung mit OIDC</div>
+    <h2>Der Client meldet sich selbst an.</h2>
+    <p style="max-width:1300px">Statt ein Token von Hand einzufügen, holt sich der MCP-Client sein Token per OAuth bei Keycloak. Die Nutzerin sieht davon nur den gewohnten Login im Browser.</p>
+    <div class="pipe" style="margin-top:28px">
+      <div class="st f"><div class="hexbig">401</div><h3>Ohne Token</h3><p>Der Service lehnt ab und verweist im Header <code>WWW-Authenticate</code> auf seine Metadaten.</p></div>
+      <div class="st f"><div class="hexbig">meta</div><h3>Metadaten</h3><p>Unter <code>/.well-known/oauth-protected-resource</code> steht, welcher Keycloak zuständig ist.</p></div>
+      <div class="st f"><div class="hexbig">login</div><h3>Login</h3><p>Der Client öffnet den Keycloak-Login im Browser (Authorization Code mit PKCE) und bekommt Access und Refresh Token.</p></div>
+      <div class="st f"><div class="hexbig">jwt</div><h3>Aufruf</h3><p>Jeder <code>tools/call</code> trägt das Token. <code>quarkus-oidc</code> prüft es wie bei REST.</p></div>
+    </div>
+    <div style="display:grid;grid-template-columns:780px 1fr;gap:50px;align-items:start">
+      <pre class="f" style="font-size:16.5px"><span class="file">application.properties · die einzige neue Zeile</span><span class="a">quarkus.oidc.resource-metadata.enabled</span>=<span class="s">true</span></pre>
+      <div class="callout f">
+        <span class="tag">Der aufwendige Teil</span>
+        <p>Keycloak braucht einen eigenen Client für MCP-Clients. Wie, steht im Guide <strong>Security</strong> der Extension.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- 23 · Gesamtbild -->
   <section class="slide with-wide" data-part="6" data-dia="5" data-plan="wide">
     <div class="body">
@@ -756,9 +826,9 @@ String <span class="n">antragStellen</span>(
     <div class="eyebrow"><span class="hex"></span>Zum Mitnehmen</div>
     <h2>Sechs Faustregeln.</h2>
     <div class="rules">
-      <div class="rule f"><h3>Das Modell wünscht, der Host ruft</h3><p>Ein Sprachmodell führt nichts aus. Es bittet um einen Tool-Aufruf.</p></div>
+      <div class="rule f"><h3>Das Modell wünscht, der Host ruft</h3><p>Ein Sprachmodell führt nichts aus, es bittet um einen Tool-Aufruf. Und der Server ruft in der Regel kein Modell auf.</p></div>
       <div class="rule f"><h3>Die Beschreibung ist das Interface</h3><p>Das Modell kennt nur Name, Beschreibung und Schema. Schreibt sie so sorgfältig wie Code.</p></div>
-      <div class="rule f"><h3>MCP ist eine zweite Tür</h3><p>Neben REST, nicht statt REST. Beide nutzen dieselbe Fachlogik.</p></div>
+      <div class="rule f"><h3>MCP ergänzt REST</h3><p>Neben REST, nicht statt REST. Beide nutzen dieselbe Fachlogik.</p></div>
       <div class="rule f"><h3>Identität aus dem Token</h3><p>Nie als Tool-Argument. <code>@Authenticated</code> und <code>@RolesAllowed</code> wie gewohnt.</p></div>
       <div class="rule f"><h3>Tool-Ergebnisse sind nur Text</h3><p>Rechte prüft der Service. Was im Ergebnis steht, kann das Modell beeinflussen.</p></div>
       <div class="rule f"><h3>Eine Extension genügt</h3><p><code>quarkus-mcp-server-http</code>, <code>@Tool</code>, fertig. Keine neue Konfiguration.</p></div>
