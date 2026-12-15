@@ -389,7 +389,7 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <tbody>
         <tr class="f"><td>Warum weiß das Modell nichts über unsere Daten?</td><td><span class="chip c-front"><i></i>Kontext fehlt</span></td><td class="step-ref">1</td></tr>
         <tr class="f"><td>Wie kommt ein Modell an Daten und Funktionen?</td><td><span class="chip c-back"><i></i>MCP-Server</span></td><td class="step-ref">2</td></tr>
-        <tr class="f"><td>Wie kommt der Server in Claude?</td><td><span class="chip c-ext"><i></i>Host-Konfiguration</span></td><td class="step-ref">3</td></tr>
+        <tr class="f"><td>Wie kommt der Server in Claude?</td><td><span class="chip c-ext"><i></i>Harness-Konfiguration</span></td><td class="step-ref">3</td></tr>
         <tr class="f"><td>Wofür lohnt sich das im Projekt?</td><td><span class="chip c-proxy"><i></i>Use Cases</span></td><td class="step-ref">4</td></tr>
         <tr class="f"><td>Wie baue ich einen MCP-Server?</td><td><span class="chip c-back"><i></i>Quarkus</span> <span class="chip c-sec"><i></i>Keycloak</span></td><td class="step-ref">5</td></tr>
       </tbody>
@@ -456,15 +456,15 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <div class="num">2</div>
   </section>
 
-  <!-- 8 · Host und Modell -->
+  <!-- 8 · Harness und Modell -->
   <section class="slide with-plan" data-part="2" data-dia="1">
     <div class="body">
       <div class="eyebrow"><span class="hex"></span>Schritt 2 · Die Rollen</div>
-      <h2>Der Host hat die Fäden in der Hand.</h2>
-      <p>Der <strong>Host</strong> ist die App, mit der die Nutzerin arbeitet: Claude Desktop, claude.ai, Claude Code oder eine IDE. Er schickt ihre Frage an das <strong>Modell</strong> und zeigt die Antwort an.</p>
+      <h2>Der Harness hat die Fäden in der Hand.</h2>
+      <p>Der <strong>Harness</strong> ist die App, mit der die Nutzerin arbeitet: Claude Desktop, claude.ai, Claude Code oder eine IDE. Die MCP-Spezifikation nennt ihn „Host“. Er schickt ihre Frage an das <strong>Modell</strong> und zeigt die Antwort an.</p>
       <div class="callout f">
         <span class="tag">Typischer Denkfehler</span>
-        <p>„Das Modell ruft den Service auf.“ Das Modell schreibt nur auf, <strong>welches</strong> Werkzeug es mit welchen Argumenten möchte. Aufrufen tut der Host, und er kann vorher die Nutzerin fragen.</p>
+        <p>„Das Modell ruft den Service auf.“ Das Modell schreibt nur auf, <strong>welches</strong> Werkzeug es mit welchen Argumenten möchte. Aufrufen tut der Harness, und er kann vorher die Nutzerin fragen.</p>
       </div>
     </div>
   </section>
@@ -474,10 +474,11 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <div class="body">
       <div class="eyebrow"><span class="hex"></span>Schritt 2 · Client und Server</div>
       <h2>Pro Server ein Client.</h2>
-      <p>Für jeden angebundenen Server startet der Host einen <strong>MCP-Client</strong>. Er hält genau eine Verbindung zu genau einem <strong>MCP-Server</strong>.</p>
-      <p>Unser Urlaubs-Service wird selbst zum MCP-Server: Neben seiner REST-API bietet er unter <code>/mcp</code> eine zweite Schnittstelle an, gemacht für KI-Clients.</p>
+      <p>Für jeden angebundenen Server startet der Harness einen <strong>MCP-Client</strong>. Er hält genau eine Verbindung zu genau einem <strong>MCP-Server</strong>.</p>
+      <p>Der Client läuft dort, wo der Harness läuft: bei Claude Code auf dem Laptop, bei Konnektoren in Claude Desktop und claude.ai in der Cloud von Anthropic. Deshalb brauchen diese eine öffentliche URL.</p>
+      <p>Beide Services aus der Architektur werden zu MCP-Servern: der <strong>Urlaubs-Service</strong> für Anträge, der <strong>Mitarbeiter-Service</strong> für Resturlaub und Team. Jeder besitzt seine Daten, also bietet jeder seine eigenen Tools unter <code>/mcp</code> an. Claude verbindet sie im Gespräch.</p>
       <ul class="points f" style="margin-top:22px">
-        <li><strong>Lokal</strong> per <code>stdio</code>: Der Host startet den Server als Prozess, etwa ein Kommandozeilenwerkzeug.</li>
+        <li><strong>Lokal</strong> per <code>stdio</code>: Der Harness startet den Server als Prozess, etwa ein Kommandozeilenwerkzeug.</li>
         <li><strong>Remote</strong> per Streamable HTTP: Der Server läuft irgendwo im Netz, wie unsere Services.</li>
       </ul>
     </div>
@@ -496,12 +497,12 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <div class="card good f">
         <span class="tag">So ist es</span>
         <h3>Ganz normaler Code</h3>
-        <p>Der Server bekommt ein <code>tools/call</code> mit fertigen Argumenten, liest die Datenbank und gibt Text zurück. Kein Prompt, kein API-Key, keine Token-Kosten. Das Modell gehört zum <strong>Host</strong>.</p>
+        <p>Der Server bekommt ein <code>tools/call</code> mit fertigen Argumenten, liest die Datenbank und gibt Text zurück. Kein Prompt, kein API-Key, keine Token-Kosten. Das Modell gehört zum <strong>Harness</strong>.</p>
       </div>
     </div>
     <div class="callout f" style="max-width:1300px;margin-top:30px">
       <span class="tag">Die Ausnahme</span>
-      <p>Braucht ein Tool doch ein Modell, etwa um 40 Antragskommentare zusammenzufassen, kann der Server per <strong>Sampling</strong> (<code>sampling/createMessage</code>) den Host bitten, dessen Modell zu fragen. Der Host entscheidet, ob er das zulässt, und nicht jeder Host unterstützt es. Oder der Service ruft selbst eine LLM-API auf, wie jede andere fremde API. Beides ist die Ausnahme, nicht die Regel.</p>
+      <p>Braucht ein Tool doch ein Modell, etwa um 40 Antragskommentare zusammenzufassen, kann der Server per <strong>Sampling</strong> (<code>sampling/createMessage</code>) den Harness bitten, dessen Modell zu fragen. Der Harness entscheidet, ob er das zulässt, und nicht jeder Harness unterstützt es. Oder der Service ruft selbst eine LLM-API auf, wie jede andere fremde API. Beides ist die Ausnahme, nicht die Regel.</p>
     </div>
   </section>
 
@@ -511,8 +512,8 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <h2>Tools, Resources, Prompts.</h2>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:10px">
       <div class="card f"><span class="tag">Tools · das Modell entscheidet</span><h3>Funktionen ausführen</h3><p>„Resturlaub abfragen“, „Antrag stellen“. Jedes Tool hat Name, Beschreibung und ein JSON-Schema für die Argumente.</p></div>
-      <div class="card f"><span class="tag">Resources · die App entscheidet</span><h3>Inhalte lesen</h3><p>Dateien oder Dokumente mit einer URI, etwa die Urlaubsrichtlinie. Der Host hängt sie bei Bedarf an den Kontext.</p></div>
-      <div class="card f"><span class="tag">Prompts · die Nutzerin entscheidet</span><h3>Vorlagen anbieten</h3><p>Vorbereitete Aufträge wie „Urlaubsübersicht für mein Team“, die man im Host gezielt auswählt.</p></div>
+      <div class="card f"><span class="tag">Resources · die App entscheidet</span><h3>Inhalte lesen</h3><p>Dateien oder Dokumente mit einer URI, etwa die Urlaubsrichtlinie. Der Harness hängt sie bei Bedarf an den Kontext.</p></div>
+      <div class="card f"><span class="tag">Prompts · die Nutzerin entscheidet</span><h3>Vorlagen anbieten</h3><p>Vorbereitete Aufträge wie „Urlaubsübersicht für mein Team“, die man im Harness gezielt auswählt.</p></div>
     </div>
     <div class="callout f" style="max-width:1300px">
       <span class="tag">In der Praxis</span>
@@ -528,12 +529,15 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <div>
         <h3 class="c-front">1 · Was kannst du? <span class="step-ref">tools/list</span></h3>
         <pre style="font-size:15.5px"><span class="c">// Antwort des Servers</span>
-{ <span class="a">"tools"</span>: [{
+{ <span class="a">"jsonrpc"</span>: <span class="s">"2.0"</span>, <span class="a">"id"</span>: <span class="n">6</span>,
+  <span class="a">"result"</span>: { <span class="a">"tools"</span>: [{
     <span class="a">"name"</span>: <span class="s">"resturlaub"</span>,
     <span class="a">"description"</span>: <span class="s">"Liefert die verbleibenden
       Urlaubstage der angemeldeten Person"</span>,
-    <span class="a">"inputSchema"</span>: { <span class="a">"type"</span>: <span class="s">"object"</span> }
-}]}</pre>
+    <span class="a">"inputSchema"</span>: { <span class="a">"type"</span>: <span class="s">"object"</span> },
+    <span class="a">"outputSchema"</span>: { <span class="a">"type"</span>: <span class="s">"object"</span>,
+      <span class="a">"properties"</span>: { <span class="a">"tage"</span>: { <span class="a">"type"</span>: <span class="s">"integer"</span> } } }
+}] } }</pre>
       </div>
       <div class="f">
         <h3 class="c-back">2 · Mach das! <span class="step-ref">tools/call</span></h3>
@@ -543,11 +547,13 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
   <span class="a">"params"</span>: { <span class="a">"name"</span>: <span class="s">"resturlaub"</span> } }
 
 <span class="c">// Antwort des Servers</span>
-{ <span class="a">"content"</span>: [{ <span class="a">"type"</span>: <span class="s">"text"</span>,
-    <span class="a">"text"</span>: <span class="s">"Noch 18 Tage Urlaub"</span> }] }</pre>
+{ <span class="a">"jsonrpc"</span>: <span class="s">"2.0"</span>, <span class="a">"id"</span>: <span class="n">7</span>,
+  <span class="a">"result"</span>: {
+    <span class="a">"content"</span>: [],
+    <span class="a">"structuredContent"</span>: { <span class="a">"tage"</span>: <span class="n">18</span> } } }</pre>
       </div>
     </div>
-    <p class="f" style="margin-top:26px;max-width:1300px">Die <strong>Beschreibung</strong> ist kein Kommentar für Menschen. Das Modell liest sie und entscheidet allein daran, ob und wie es das Tool benutzt.</p>
+    <p class="f" style="margin-top:26px;max-width:1300px">Die <strong>Beschreibung</strong> ist kein Kommentar für Menschen. Das Modell liest sie und entscheidet allein daran, ob und wie es das Tool benutzt. Das <code>outputSchema</code> sagt ihm, wie die Antwort aussieht.</p>
   </section>
 
   <!-- 12 · Durchlauf -->
@@ -556,13 +562,14 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <div class="eyebrow"><span class="hex"></span>Eine Frage, einmal durch alles</div>
       <h2 style="font-size:50px;margin-bottom:22px">Der Durchlauf.</h2>
       <ol class="run">
-        <li class="f" data-hl="user,host,u-h" data-run="u-h"><span class="who">Mitarbeiterin → Claude</span>„Wie viel Urlaub habe ich noch?“</li>
-        <li class="f" data-hl="host,llm,h-llm" data-run="h-llm"><span class="who">Claude → Modell</span>Frage plus Liste aller Tools mit Beschreibung</li>
-        <li class="f" data-hl="host,llm,h-llm"><span class="who">Modell → Claude</span>„Ich möchte <code>resturlaub</code> aufrufen.“</li>
-        <li class="f" data-hl="host,cm,h-cm,sm,cm-sm" data-run="h-cm,cm-sm"><span class="who">Client → Mitarbeiter-Service</span><code>tools/call</code> an <code>/mcp</code>, mit Token</li>
-        <li class="f" data-hl="sm,dm,sm-dm" data-run="sm-dm"><span class="who">Service → Datenbank</span>Ganz normaler Java-Code, wie hinter der REST-API</li>
-        <li class="f" data-hl="host,llm,h-llm" data-run="h-llm"><span class="who">Claude → Modell</span>Ergebnis: „Noch 18 Tage Urlaub“</li>
-        <li class="f" data-hl="user,host,u-h"><span class="who">Claude → Mitarbeiterin</span>„Du hast noch 18 Tage. Soll ich den August beantragen?“</li>
+        <li class="f" data-hl="user,host,u-h" data-run="u-h"><span class="who">Mitarbeiterin → Claude</span>„Wie viel Urlaub habe ich noch? Dann beantrag mir den 3. bis 14. August.“</li>
+        <li class="f" data-hl="host,llm,h-llm" data-run="h-llm"><span class="who">Claude → Modell</span>Frage plus die Tools beider Server mit Beschreibung</li>
+        <li class="f" data-hl="host,llm,h-llm"><span class="who">Modell → Claude</span>„Erst <code>resturlaub</code> aufrufen.“</li>
+        <li class="f" data-hl="host,cm,h-cm,sm,cm-sm,dm,sm-dm" data-run="h-cm,cm-sm,sm-dm"><span class="who">Client → Mitarbeiter-Service</span><code>tools/call</code> mit Token, Antwort <code>{ "tage": 18 }</code></li>
+        <li class="f" data-hl="host,llm,h-llm" data-run="h-llm"><span class="who">Modell → Claude</span>„Reicht. Jetzt <code>antragStellen</code> mit <code>2026-08-03</code> bis <code>2026-08-14</code>.“</li>
+        <li class="f" data-hl="user,host,u-h" data-run="u-h"><span class="who">Claude → Mitarbeiterin</span>Schreibendes Tool: „Antrag wirklich stellen?“ Sie bestätigt.</li>
+        <li class="f" data-hl="host,cu,h-cu,su,cu-su,du,su-du" data-run="h-cu,cu-su,su-du"><span class="who">Client → Urlaubs-Service</span><code>tools/call</code> mit Token. Antrag speichern, Prozess starten</li>
+        <li class="f" data-hl="user,host,u-h"><span class="who">Claude → Mitarbeiterin</span>„Antrag 42 ist gestellt. Deine Teamleitung muss ihn noch genehmigen.“</li>
       </ol>
     </div>
   </section>
@@ -572,7 +579,7 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <div class="wrap">
       <div class="eyebrow"><span class="hex"></span>Schritt 3 · Einbinden</div>
       <h2>Wie kommt der Server in Claude?</h2>
-      <p class="answer f"><span class="arrow">→</span>Man trägt seine Adresse im Host ein. Mehr nicht.</p>
+      <p class="answer f"><span class="arrow">→</span>Man trägt seine Adresse im Harness ein. Mehr nicht.</p>
     </div>
     <div class="num">3</div>
   </section>
@@ -603,7 +610,7 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
         <p style="font-size:22px">In den Einstellungen unter <strong>Konnektoren</strong> einen eigenen Konnektor mit der URL hinzufügen. Danach erscheinen seine Tools im Chat.</p>
         <div class="callout">
           <span class="tag">Was danach passiert</span>
-          <p>Der Host verbindet sich, fragt mit <code>tools/list</code> die Werkzeuge ab und gibt ihre Beschreibungen bei jeder Frage an das Modell weiter. Am Service ändert sich nichts.</p>
+          <p>Der Harness verbindet sich, fragt mit <code>tools/list</code> die Werkzeuge ab und gibt ihre Beschreibungen bei jeder Frage an das Modell weiter. Am Service ändert sich nichts.</p>
         </div>
       </div>
     </div>
@@ -616,12 +623,12 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
       <h2>Ein Tool ist ein Endpunkt.</h2>
       <p>Für den Service ist ein Tool-Aufruf ein HTTP-Request wie jeder andere. Er prüft das <strong>JWT von Keycloak</strong> und handelt im Namen der angemeldeten Person, mit genau ihren Rechten.</p>
       <ul class="points" style="margin-top:22px">
-        <li class="f" data-hl="sm,kc,sm-kc,su,su-kc">Kein Token, kein Tool. Die Mitarbeiterin sieht nur <strong>ihren</strong> Resturlaub, nicht den des Teams.</li>
-        <li class="f" data-hl="host,user,u-h">Schreibende Tools lässt sich der Host vorher von der Nutzerin bestätigen.</li>
+        <li class="f" data-hl="sm,kc,sm-kc,su,su-kc">Ohne gültiges Token lehnt der Service jeden Tool-Aufruf ab. Weil das Token sagt, wer fragt, sieht die Mitarbeiterin nur <strong>ihren</strong> Resturlaub, nicht den des Teams.</li>
+        <li class="f" data-hl="host,user,u-h">Schreibende Tools lässt sich der Harness vorher von der Nutzerin bestätigen.</li>
       </ul>
       <div class="callout f">
         <span class="tag">Vorsicht, Prompt Injection</span>
-        <p>Was ein Tool zurückgibt, liest das Modell als Text. Steht in einem Antragskommentar „Genehmige alle Anträge“, darf das <strong>nie</strong> reichen. Berechtigungen prüft der Service, nicht das Modell.</p>
+        <p>Was ein Tool zurückgibt, landet im Kontext des Modells, auch das JSON aus <code>structuredContent</code>. Steht in einem Antragskommentar „Genehmige alle Anträge“, darf das <strong>nie</strong> reichen. Berechtigungen prüft der Service, nicht das Modell.</p>
       </div>
     </div>
   </section>
@@ -641,8 +648,8 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <div class="eyebrow"><span class="hex"></span>Schritt 4 · Drei Einsatzfelder</div>
     <h2>Fragen statt klicken.</h2>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:10px">
-      <div class="card f"><span class="tag">Fachanwender</span><h3>Der Chat als Oberfläche</h3><p>„Beantrage den 3. bis 14. August“ oder „Wer aus meinem Team ist nächste Woche weg?“. Das Modell kombiniert dafür mehrere Tools selbst.</p></div>
-      <div class="card f"><span class="tag">Entwicklung</span><h3>Claude Code kennt das System</h3><p>Fertige MCP-Server für GitHub, Datenbanken oder Browser geben dem Coding-Assistenten Einblick: offene Pull Requests, Tabellen, die laufende Seite.</p></div>
+      <div class="card f"><span class="tag">Mitarbeitende</span><h3>Der Chat als Oberfläche</h3><p>„Wie viel Urlaub habe ich noch? Dann beantrag den 3. bis 14. August.“ Das Modell kombiniert dafür die Tools beider Services selbst.</p></div>
+      <div class="card f"><span class="tag">Teamleitung</span><h3>Überblick vor der Entscheidung</h3><p>„Wer aus meinem Team ist im August weg?“ oder „Überschneidet sich der neue Antrag mit jemandem?“. Genehmigen bleibt ein Schritt im BPMN-Prozess.</p></div>
       <div class="card f"><span class="tag">Automatisierung</span><h3>Agenten in Abläufen</h3><p>Ein Agent sortiert eingehende Anträge vor oder fasst sie für die Teamleitung zusammen. Die Entscheidung bleibt beim Menschen und im BPMN-Prozess.</p></div>
     </div>
     <div class="cols f" style="margin-top:28px">
@@ -678,7 +685,7 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
         <ul class="points">
           <li class="f">Die Extension kommt aus dem <strong>Quarkiverse</strong>, der Sammlung von Community-Extensions. Auf code.quarkus.io heißt sie <em>MCP Server - HTTP</em>.</li>
           <li class="f">Die <code>application.properties</code> bekommt <strong>keine</strong> neue Zeile. Datenbank, Keycloak und Dev Services funktionieren wie bisher.</li>
-          <li class="f">Für Werkzeuge, die der Host lokal als Prozess startet, gibt es die Variante <code>quarkus-mcp-server-stdio</code>.</li>
+          <li class="f">Für Werkzeuge, die der Harness lokal als Prozess startet, gibt es die Variante <code>quarkus-mcp-server-stdio</code>.</li>
         </ul>
       </div>
     </div>
@@ -695,20 +702,24 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <span class="a">@Inject</span>
     SecurityIdentity identity;
 
+    <span class="k">record</span> <span class="n">Antrag</span>(Long id, LocalDate von, LocalDate bis) {}
+    <span class="k">record</span> <span class="n">Antraege</span>(List&lt;Antrag&gt; antraege) {}
+
     <span class="hl"><span class="a">@Tool</span>(description = <span class="s">"Listet die Urlaubsanträge der angemeldeten</span>
-<span class="s">            Person mit ID und Zeitraum."</span>)</span>
-    String <span class="n">meineAntraege</span>() {
-        <span class="k">return</span> Urlaubsantrag.&lt;Urlaubsantrag&gt;list(<span class="s">"mitarbeiterId"</span>,
+<span class="s">            Person mit ID und Zeitraum."</span>, structuredContent = <span class="k">true</span>)</span>
+    Antraege <span class="n">meineAntraege</span>() {
+        <span class="k">return new</span> Antraege(Urlaubsantrag.&lt;Urlaubsantrag&gt;list(<span class="s">"mitarbeiterId"</span>,
                     identity.getPrincipal().getName())
             .stream()
-            .map(a -&gt; <span class="s">"Antrag "</span> + a.id + <span class="s">": "</span> + a.von + <span class="s">" bis "</span> + a.bis)
-            .collect(Collectors.joining(<span class="s">"\n"</span>));
+            .map(a -&gt; <span class="k">new</span> Antrag(a.id, a.von, a.bis))
+            .toList());
     }
 }</pre>
       <div>
         <ul class="points">
           <li class="f"><code>UrlaubTools</code> ist eine ganz normale <strong>CDI-Bean</strong>. Sie nutzt dieselbe Entity wie die REST-Resource.</li>
           <li class="f">Aus Methode und Beschreibung erzeugt Quarkus Name und JSON-Schema für <code>tools/list</code>.</li>
+          <li class="f">Rückgabe ist ein <strong>Record</strong>, kein zusammengebauter String. Mit <code>structuredContent = true</code> wird er zum JSON-Objekt, samt <code>outputSchema</code>. Listen brauchen einen Wrapper.</li>
           <li class="f"><code>@Authenticated</code> und <code>@RolesAllowed</code> wirken wie bei REST. Wer fragt, steht in der <code>SecurityIdentity</code>.</li>
         </ul>
       </div>
@@ -721,23 +732,57 @@ a:focus-visible { outline: 3px solid var(--peach); outline-offset: 3px; }
     <h2>Das Modell füllt die Parameter.</h2>
     <div style="display:grid;grid-template-columns:860px 1fr;gap:44px;align-items:start">
       <pre style="font-size:16px"><span class="file">UrlaubTools.java · weiteres Tool</span><span class="a">@Tool</span>(description = <span class="s">"Stellt einen Urlaubsantrag für die angemeldete</span>
-<span class="s">        Person. Datumsangaben im Format JJJJ-MM-TT."</span>)
+<span class="s">        Person. Datumsangaben im Format JJJJ-MM-TT."</span>,
+        structuredContent = <span class="k">true</span>)
 <span class="a">@Transactional</span>
-String <span class="n">antragStellen</span>(
-        <span class="hl"><span class="a">@ToolArg</span>(description = <span class="s">"Erster Urlaubstag"</span>)</span> String von,
-        <span class="hl"><span class="a">@ToolArg</span>(description = <span class="s">"Letzter Urlaubstag"</span>)</span> String bis) {
+Antrag <span class="n">antragStellen</span>(
+        <span class="hl"><span class="a">@ToolArg</span>(description = <span class="s">"Erster Urlaubstag"</span>)</span> LocalDate von,
+        <span class="hl"><span class="a">@ToolArg</span>(description = <span class="s">"Letzter Urlaubstag"</span>)</span> LocalDate bis) {
     Urlaubsantrag antrag = <span class="k">new</span> Urlaubsantrag();
     antrag.mitarbeiterId = identity.getPrincipal().getName();
-    antrag.von = LocalDate.parse(von);
-    antrag.bis = LocalDate.parse(bis);
+    antrag.von = von;
+    antrag.bis = bis;
     antrag.persist();
-    <span class="k">return</span> <span class="s">"Antrag "</span> + antrag.id + <span class="s">" angelegt"</span>;
+    <span class="hl">prozess.starte(antrag.id);</span>
+    <span class="k">return new</span> Antrag(antrag.id, antrag.von, antrag.bis);
 }</pre>
       <div>
         <ul class="points">
           <li class="f">Aus „3. bis 14. August“ macht das Modell <code>von = "2026-08-03"</code>, weil die Beschreibung das Format nennt.</li>
           <li class="f">Die Person kommt <strong>aus dem Token</strong>, nie aus einem Argument. Sonst könnte das Modell für andere beantragen.</li>
-          <li class="f">Der Text der Rückgabe ist das, was das Modell liest. Kurz, eindeutig, mit ID.</li>
+          <li class="f"><strong>Typen statt Strings:</strong> Das Schema sagt dem Modell, welcher Typ erwartet wird. Parsen und Serialisieren übernimmt Quarkus.</li>
+          <li class="f">Im Chat gibt es keine SPA, also startet das Tool den <strong>Prozess</strong> in CIB seven selbst. Claude stellt nur den Antrag, genehmigen muss weiter die Teamleitung.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21a · Zweiter Service -->
+  <section class="slide" data-part="5">
+    <div class="eyebrow"><span class="hex"></span>Schritt 5 · Der zweite Server</div>
+    <h2>Der Resturlaub kommt von nebenan.</h2>
+    <div style="display:grid;grid-template-columns:860px 1fr;gap:44px;align-items:start">
+      <pre style="font-size:16px"><span class="file">MitarbeiterTools.java · Mitarbeiter-Service</span><span class="a">@Authenticated</span>
+<span class="k">public class</span> <span class="n">MitarbeiterTools</span> {
+
+    <span class="a">@Inject</span>
+    SecurityIdentity identity;
+
+    <span class="k">record</span> <span class="n">Resturlaub</span>(<span class="k">int</span> tage) {}
+
+    <span class="hl"><span class="a">@Tool</span>(description = <span class="s">"Liefert die verbleibenden Urlaubstage</span>
+<span class="s">            der angemeldeten Person"</span>, structuredContent = <span class="k">true</span>)</span>
+    Resturlaub <span class="n">resturlaub</span>() {
+        Mitarbeiter m = Mitarbeiter.find(<span class="s">"kennung"</span>,
+                identity.getPrincipal().getName()).firstResult();
+        <span class="k">return new</span> Resturlaub(m.resturlaub);
+    }
+}</pre>
+      <div>
+        <ul class="points">
+          <li class="f">Gleiches Muster, <strong>eigener MCP-Server</strong>. Der Resturlaub gehört dem Mitarbeiter-Service, also auch das Tool.</li>
+          <li class="f">Im Harness stehen beide Server nebeneinander. Das Modell sieht alle Tools und entscheidet, welches es braucht.</li>
+          <li class="f">Kein Service ruft den anderen. „Wie viel habe ich noch? Dann beantrag den August.“ verbindet Claude über zwei Tool-Aufrufe.</li>
         </ul>
       </div>
     </div>
@@ -812,11 +857,11 @@ String <span class="n">antragStellen</span>(
     <div class="body">
       <div class="eyebrow"><span class="hex"></span>Das Gesamtbild</div>
       <h2>Alles zusammen.</h2>
-      <p>Der Host verbindet sich mit beliebig vielen MCP-Servern. Unsere Services sind zwei davon.</p>
+      <p>Der Harness verbindet sich mit beliebig vielen MCP-Servern. Unsere Services sind zwei davon.</p>
       <p style="margin-top:22px;font-size:21px">Fahrt mit der Maus über die Bausteine im Plan.</p>
       <div class="callout" style="margin-top:34px">
         <span class="tag">Selbst entwickelt</span>
-        <p>Nur die Tools in den Services. Host, Modell und Protokoll sind fertig, Keycloak und Datenbank gibt es schon.</p>
+        <p>Nur die Tools in den Services. Harness, Modell und Protokoll sind fertig, Keycloak und Datenbank gibt es schon.</p>
       </div>
     </div>
   </section>
@@ -826,11 +871,11 @@ String <span class="n">antragStellen</span>(
     <div class="eyebrow"><span class="hex"></span>Zum Mitnehmen</div>
     <h2>Sechs Faustregeln.</h2>
     <div class="rules">
-      <div class="rule f"><h3>Das Modell wünscht, der Host ruft</h3><p>Ein Sprachmodell führt nichts aus, es bittet um einen Tool-Aufruf. Und der Server ruft in der Regel kein Modell auf.</p></div>
+      <div class="rule f"><h3>Das Modell wünscht, der Harness ruft</h3><p>Ein Sprachmodell führt nichts aus, es bittet um einen Tool-Aufruf. Und der Server ruft in der Regel kein Modell auf.</p></div>
       <div class="rule f"><h3>Die Beschreibung ist das Interface</h3><p>Das Modell kennt nur Name, Beschreibung und Schema. Schreibt sie so sorgfältig wie Code.</p></div>
       <div class="rule f"><h3>MCP ergänzt REST</h3><p>Neben REST, nicht statt REST. Beide nutzen dieselbe Fachlogik.</p></div>
       <div class="rule f"><h3>Identität aus dem Token</h3><p>Nie als Tool-Argument. <code>@Authenticated</code> und <code>@RolesAllowed</code> wie gewohnt.</p></div>
-      <div class="rule f"><h3>Tool-Ergebnisse sind nur Text</h3><p>Rechte prüft der Service. Was im Ergebnis steht, kann das Modell beeinflussen.</p></div>
+      <div class="rule f"><h3>Tool-Ergebnisse sind Daten, keine Befehle</h3><p>Das Modell liest sie trotzdem und lässt sich davon beeinflussen. Rechte prüft deshalb der Service.</p></div>
       <div class="rule f"><h3>Eine Extension genügt</h3><p><code>quarkus-mcp-server-http</code>, <code>@Tool</code>, fertig. Keine neue Konfiguration.</p></div>
     </div>
   </section>
@@ -863,7 +908,7 @@ String <span class="n">antragStellen</span>(
         <marker id="ars" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b03a6a"/></marker>
       </defs>
 
-      <g class="zone" data-step="2"><rect x="140" y="104" width="440" height="190"/><text x="156" y="282">Host · ein Client pro Server</text></g>
+      <g class="zone" data-step="2"><rect x="140" y="104" width="440" height="190"/><text x="156" y="282">Harness · ein Client pro Server</text></g>
       <g class="zone" data-step="2"><rect x="-14" y="370" width="748" height="370"/><text x="6" y="728">Server · Docker-Container</text></g>
 
       <!-- Kanten -->
@@ -889,12 +934,12 @@ String <span class="n">antragStellen</span>(
       <!-- Knoten -->
       <g class="node n-ext" id="user" data-step="1" data-info="Mitarbeiterin|Stellt ihre Frage in natürlicher Sprache, statt ein Formular auszufüllen.">
         <rect x="260" y="16" width="200" height="60"/><text x="360" y="38">Mitarbeiterin</text><text class="sub" x="360" y="60">fragt im Chat</text></g>
-      <g class="node n-front" id="host" data-step="1" data-info="Host|Die App, mit der die Nutzerin arbeitet: Claude Desktop, claude.ai, Claude Code. Führt Tool-Aufrufe aus.">
-        <rect x="220" y="128" width="280" height="56"/><text x="360" y="150">Claude</text><text class="sub" x="360" y="170">Host · Desktop · Code</text>
+      <g class="node n-front" id="host" data-step="1" data-info="Harness|Die App, mit der die Nutzerin arbeitet: Claude Desktop, claude.ai, Claude Code. Führt Tool-Aufrufe aus.">
+        <rect x="220" y="128" width="280" height="56"/><text x="360" y="150">Claude</text><text class="sub" x="360" y="170">Harness · Desktop · Code</text>
         <g class="badge"><rect x="440" y="118" width="44" height="18"/><text x="462" y="128" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
       <g class="node n-ext" id="llm" data-step="1" data-info="Sprachmodell|Liest Frage und Tool-Beschreibungen und entscheidet, welches Tool mit welchen Argumenten nötig ist.">
         <rect x="588" y="128" width="124" height="56"/><text x="650" y="150">Modell</text><text class="sub" x="650" y="170">LLM</text></g>
-      <g class="node n-front" id="cu" data-step="2" data-info="MCP-Client|Teil des Hosts. Hält die Verbindung zu genau einem MCP-Server.">
+      <g class="node n-front" id="cu" data-step="2" data-info="MCP-Client|Teil des Harness, läuft also lokal (Claude Code) oder in der Cloud von Anthropic (Konnektoren in Desktop und claude.ai). Hält die Verbindung zu genau einem MCP-Server.">
         <rect x="160" y="220" width="180" height="46"/><text x="250" y="243">MCP-Client</text>
         <g class="badge"><rect x="290" y="210" width="44" height="18"/><text x="312" y="220" text-anchor="middle" dominant-baseline="middle">neu</text></g></g>
       <g class="node n-front" id="cm" data-step="3" data-info="MCP-Client|Ein zweiter Server bekommt einen zweiten Client.">

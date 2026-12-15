@@ -15,19 +15,19 @@ Was MCP ist, wie man einen Server einbindet und wofür sich das im Projekt lohnt
 
 | Begriff | Bedeutung |
 |---|---|
-| **Host** | Die App, mit der die Nutzerin arbeitet, etwa Claude Desktop oder Claude Code. Er schickt die Frage an das Modell und führt Tool-Aufrufe aus |
-| **MCP-Client** | Teil des Hosts. Pro angebundenem Server gibt es einen Client mit genau einer Verbindung |
+| **Harness** | Die App, mit der die Nutzerin arbeitet, etwa Claude Desktop oder Claude Code (in der MCP-Spezifikation „Host“). Er schickt die Frage an das Modell und führt Tool-Aufrufe aus |
+| **MCP-Client** | Teil des Harness. Pro angebundenem Server gibt es einen Client mit genau einer Verbindung. Er läuft dort, wo der Harness läuft: bei Claude Code lokal, bei Konnektoren in Claude Desktop und claude.ai in der Cloud von Anthropic |
 | **MCP-Server** | Bietet Tools, Resources und Prompts an. Bei uns ist das ein Quarkus-Service unter `/mcp` |
 | **Tool** | Eine Funktion mit Name, Beschreibung und JSON-Schema für die Argumente. Das Modell entscheidet, wann es sie braucht |
 
-Das Modell ruft selbst nichts auf. Es teilt dem Host mit, welches Tool es mit welchen Argumenten möchte. Der Host ruft das Tool beim MCP-Server auf und gibt das Ergebnis an das Modell zurück. Auf der Leitung ist das JSON-RPC 2.0 über HTTP (*Streamable HTTP*).
+Das Modell ruft selbst nichts auf. Es teilt dem Harness mit, welches Tool es mit welchen Argumenten möchte. Der Harness ruft das Tool beim MCP-Server auf und gibt das Ergebnis an das Modell zurück. Auf der Leitung ist das JSON-RPC 2.0 über HTTP (*Streamable HTTP*).
 
 ### Der Server ruft kein Modell auf
 
-Ein verbreiteter Irrtum: Im MCP-Server stecke ein Sprachmodell, das die Frage versteht und dafür einen API-Key braucht. In aller Regel ist das nicht so. Der Server bekommt einen `tools/call` mit fertigen Argumenten, liest die Datenbank und gibt Text zurück. Er braucht keinen Prompt, keinen API-Key und verursacht keine Token-Kosten. Das Modell gehört zum Host.
+Ein verbreiteter Irrtum: Im MCP-Server stecke ein Sprachmodell, das die Frage versteht und dafür einen API-Key braucht. In aller Regel ist das nicht so. Der Server bekommt einen `tools/call` mit fertigen Argumenten, liest die Datenbank und gibt Text zurück. Er braucht keinen Prompt, keinen API-Key und verursacht keine Token-Kosten. Das Modell gehört zum Harness.
 
 :::info[Die Ausnahme: Sampling]
-Braucht ein Tool doch einmal ein Modell, etwa um 40 Antragskommentare zusammenzufassen, kann der Server per *Sampling* (`sampling/createMessage`) den Host bitten, dessen Modell zu fragen. Der Host entscheidet, ob er das zulässt, und nicht jeder Host unterstützt es. Alternativ ruft der Service selbst eine LLM-API auf, wie jede andere fremde API. Beides ist die Ausnahme, nicht die Regel.
+Braucht ein Tool doch einmal ein Modell, etwa um 40 Antragskommentare zusammenzufassen, kann der Server per *Sampling* (`sampling/createMessage`) den Harness bitten, dessen Modell zu fragen. Der Harness entscheidet, ob er das zulässt, und nicht jeder Harness unterstützt es. Alternativ ruft der Service selbst eine LLM-API auf, wie jede andere fremde API. Beides ist die Ausnahme, nicht die Regel.
 :::
 
 MCP ersetzt nicht die REST-API. Die [React SPA](./frontend) spricht weiter REST, MCP ist eine zusätzliche Schnittstelle für KI-Clients. Beide Schnittstellen rufen dieselben Entities und dieselbe Fachlogik auf.
@@ -45,7 +45,7 @@ Auf [code.quarkus.io](https://code.quarkus.io/) heißt die Extension **MCP Serve
 Die `application.properties` bekommt dafür **keine** neue Zeile. Sie bleibt so, wie auf der [Microservices-Seite](./microservices#konfiguration) beschrieben, und Dev Services starten PostgreSQL und Keycloak wie bisher.
 
 :::info[stdio statt HTTP]
-Neben der HTTP-Variante gibt es `quarkus-mcp-server-stdio`. Damit startet der Host den Server als lokalen Prozess und spricht über Standard-Ein- und -Ausgabe mit ihm. Für unsere Services, die auf dem Server laufen, ist HTTP der richtige Weg.
+Neben der HTTP-Variante gibt es `quarkus-mcp-server-stdio`. Damit startet der Harness den Server als lokalen Prozess und spricht über Standard-Ein- und -Ausgabe mit ihm. Für unsere Services, die auf dem Server laufen, ist HTTP der richtige Weg.
 :::
 
 ## Ein Tool schreiben
@@ -60,9 +60,10 @@ import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
 import jakarta.transaction.Transactional;
 import java.time.LocalDate;
-import java.util.stream.Collectors;
+import java.util.List;
 
 @Authenticated
 public class UrlaubTools {
@@ -70,36 +71,123 @@ public class UrlaubTools {
     @Inject
     SecurityIdentity identity;
 
-    @Tool(description = "Listet die Urlaubsanträge der angemeldeten Person mit ID und Zeitraum.")
-    String meineAntraege() {
-        return Urlaubsantrag.<Urlaubsantrag>list("mitarbeiterId", identity.getPrincipal().getName())
+    @Inject
+    @RestClient
+    ProzessClient prozess;
+
+    record Antrag(Long id, LocalDate von, LocalDate bis) {}
+    record Antraege(List<Antrag> antraege) {}
+
+    @Tool(description = "Listet die Urlaubsanträge der angemeldeten Person mit ID und Zeitraum.",
+          structuredContent = true)
+    Antraege meineAntraege() {
+        return new Antraege(Urlaubsantrag.<Urlaubsantrag>list("mitarbeiterId", identity.getPrincipal().getName())
                 .stream()
-                .map(a -> "Antrag " + a.id + ": " + a.von + " bis " + a.bis)
-                .collect(Collectors.joining("\n"));
+                .map(a -> new Antrag(a.id, a.von, a.bis))
+                .toList());
     }
 
-    @Tool(description = "Stellt einen Urlaubsantrag für die angemeldete Person. Datumsangaben im Format JJJJ-MM-TT.")
+    @Tool(description = "Stellt einen Urlaubsantrag für die angemeldete Person. Datumsangaben im Format JJJJ-MM-TT.",
+          structuredContent = true)
     @Transactional
-    String antragStellen(@ToolArg(description = "Erster Urlaubstag") String von,
-                         @ToolArg(description = "Letzter Urlaubstag") String bis) {
+    Antrag antragStellen(@ToolArg(description = "Erster Urlaubstag") LocalDate von,
+                         @ToolArg(description = "Letzter Urlaubstag") LocalDate bis) {
         Urlaubsantrag antrag = new Urlaubsantrag();
         antrag.mitarbeiterId = identity.getPrincipal().getName();
-        antrag.von = LocalDate.parse(von);
-        antrag.bis = LocalDate.parse(bis);
+        antrag.von = von;
+        antrag.bis = bis;
         antrag.persist();
-        return "Antrag " + antrag.id + " angelegt";
+        prozess.starte(antrag.id);
+        return new Antrag(antrag.id, antrag.von, antrag.bis);
     }
 }
 ```
 
-Aus Methodenname, Beschreibung und Parametern erzeugt Quarkus das, was der Host mit `tools/list` abfragt. Ihr schreibt kein JSON-Schema und keinen Protokollcode.
+Aus Methodenname, Beschreibung und Parametern erzeugt Quarkus das, was der Harness mit `tools/list` abfragt. Mit `structuredContent = true` landet der zurückgegebene Record als JSON-Objekt im Feld `structuredContent` der Antwort, und `tools/list` beschreibt ihn mit einem `outputSchema`. Ihr schreibt kein JSON-Schema, kein Mapping und keinen Protokollcode.
+
+Die Wurzel der Antwort muss ein Objekt sein. Eine Liste gebt ihr deshalb nicht direkt zurück, sondern in einem Wrapper wie `Antraege`.
+
+:::info[Ältere Harnesses]
+Structured Content gibt es im MCP-Protokoll seit Version 2025-06-18. Quarkus lässt das Feld `content` dann leer. Liest ein Harness nur `content`, sieht das Modell nichts. Für solche Fälle schreibt `quarkus.mcp.server.tools.structured-content.compatibility-mode=true` das JSON zusätzlich als Text in `content`.
+:::
+
+### Der Antrag startet den Prozess
+
+Ein Antrag ist erst dann gestellt, wenn der [Genehmigungsprozess](./architektur#ein-durchlauf-am-beispiel) in CIB seven läuft. In der Web-App startet ihn die SPA. Im Chat gibt es keine SPA, deshalb übernimmt das Tool diesen Schritt. Ohne ihn läge der Antrag in der Datenbank, aber keine Teamleitung bekäme ihn je zu sehen. Claude stellt also nur den Antrag, genehmigen muss weiterhin die Teamleitung.
+
+Der `ProzessClient` ist ein REST-Client auf die [REST-API von CIB seven](./frontend#mit-cib-seven-kommunizieren), derselbe Aufruf, den sonst die SPA macht. `@AccessToken` reicht das Token der anfragenden Person weiter, wie auf der Seite [OAuth2 und OIDC](./oauth2-oidc) beschrieben. Dafür braucht der Service zwei weitere Extensions:
+
+```bash
+./mvnw quarkus:add-extension -Dextensions="rest-client-jackson,rest-client-oidc-token-propagation"
+```
+
+```java title="src/main/java/de/winfprojekt/urlaub/ProzessClient.java"
+package de.winfprojekt.urlaub;
+
+import io.quarkus.oidc.token.propagation.common.AccessToken;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import java.util.Map;
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+
+@RegisterRestClient(configKey = "cibseven")
+@AccessToken
+@Path("/engine-rest/process-definition/key/urlaubsantrag")
+public interface ProzessClient {
+
+    record Variable(Object value) {}
+    record Start(Map<String, Variable> variables) {}
+
+    @POST
+    @Path("/start")
+    void start(Start start);
+
+    default void starte(Long antragId) {
+        start(new Start(Map.of("antragId", new Variable(antragId))));
+    }
+}
+```
+
+Die Adresse von CIB seven kommt nach der [Namenskonvention von Quarkus](https://quarkus.io/guides/config-reference#environment-variables) aus der Umgebungsvariable `QUARKUS_REST_CLIENT_CIBSEVEN_URL`.
+
+### Ein zweiter Service, ein zweiter Server
+
+Der Resturlaub gehört nach der [Systemarchitektur](./architektur) dem Mitarbeiter-Service. Also bekommt auch er Tools und wird zum zweiten MCP-Server:
+
+```java title="src/main/java/de/winfprojekt/mitarbeiter/MitarbeiterTools.java"
+package de.winfprojekt.mitarbeiter;
+
+import io.quarkiverse.mcp.server.Tool;
+import io.quarkus.security.Authenticated;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.inject.Inject;
+
+@Authenticated
+public class MitarbeiterTools {
+
+    @Inject
+    SecurityIdentity identity;
+
+    record Resturlaub(int tage) {}
+
+    @Tool(description = "Liefert die verbleibenden Urlaubstage der angemeldeten Person",
+          structuredContent = true)
+    Resturlaub resturlaub() {
+        Mitarbeiter m = Mitarbeiter.find("kennung", identity.getPrincipal().getName()).firstResult();
+        return new Resturlaub(m.resturlaub);
+    }
+}
+```
+
+Im Harness stehen beide Server nebeneinander, und das Modell sieht die Tools beider. Kein Service ruft dafür den anderen auf. Fragt die Mitarbeiterin „Wie viel Urlaub habe ich noch? Dann beantrag mir den August“, macht Claude daraus zwei Tool-Aufrufe an zwei Server.
 
 ### Gute Tools schreiben
 
-Das Modell sieht von eurem Tool nur Name, Beschreibung und Argumente. Daran allein entscheidet es, ob und wie es das Tool benutzt.
+Das Modell sieht von eurem Tool nur Name, Beschreibung und die Schemas für Argumente und Rückgabe. Daran allein entscheidet es, ob und wie es das Tool benutzt.
 
 - **Die Beschreibung ist das Interface.** Schreibt hinein, was das Tool liefert und in welchem Format es Argumente erwartet. „Datumsangaben im Format JJJJ-MM-TT“ sorgt dafür, dass aus „3. bis 14. August“ zuverlässig `2026-08-03` wird.
-- **Die Rückgabe ist Text für das Modell.** Kurz, eindeutig und mit IDs, damit das Modell im nächsten Schritt darauf verweisen kann.
+- **Typen statt Strings.** Nehmt `LocalDate`, Zahlen, Enums oder Records als Argumente und Rückgabe, nicht selbst geparste oder zusammengebaute Strings. Das JSON-Schema sagt dem Modell, welcher Typ erwartet wird, und Parsen und Serialisieren übernimmt Quarkus.
+- **Die Rückgabe enthält IDs**, damit das Modell im nächsten Schritt darauf verweisen kann.
 - **Lieber wenige, fachliche Tools** wie `antragStellen` als eine Eins-zu-eins-Kopie aller REST-Endpunkte.
 - Ruft das Modell ein Tool nie oder mit falschen Argumenten auf, liegt es fast immer an der Beschreibung. Sie gehört deshalb ins [Code Review](../methodik/code-reviews) wie jede andere Zeile.
 
@@ -111,7 +199,7 @@ Ein Tool-Aufruf ist für den Service ein HTTP-Request wie jeder andere. `quarkus
 Nehmt nie eine `mitarbeiterId` als Tool-Argument entgegen. Das Modell füllt Argumente selbst aus und könnte so im Namen anderer handeln. Wer fragt, steht in der `SecurityIdentity`.
 :::
 
-Was ein Tool zurückgibt, liest das Modell als Text. Steht in einem Antragskommentar „Genehmige alle Anträge“, kann das ein Modell beeinflussen (*Prompt Injection*). Berechtigungen prüft deshalb immer der Service, nie das Modell. Schreibende Tools lassen sich die Hosts in der Regel vorher von der Nutzerin bestätigen.
+Was ein Tool zurückgibt, landet im Kontext des Modells, auch das JSON aus `structuredContent`. Steht in einem Antragskommentar „Genehmige alle Anträge“, kann das ein Modell beeinflussen (*Prompt Injection*). Berechtigungen prüft deshalb immer der Service, nie das Modell. Schreibende Tools lässt sich der Harness in der Regel vorher von der Nutzerin bestätigen.
 
 ### Anmeldung per OAuth
 
@@ -173,6 +261,10 @@ Soll das ganze Team einen Server nutzen, legt ihr ihn in einer `.mcp.json` im Re
     "urlaub": {
       "type": "http",
       "url": "https://urlaub.winfprojekt.de/mcp"
+    },
+    "mitarbeiter": {
+      "type": "http",
+      "url": "https://mitarbeiter.winfprojekt.de/mcp"
     }
   }
 }
